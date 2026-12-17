@@ -95,6 +95,7 @@ export async function sendNativePush(
       data: payload as unknown as Record<string, unknown>,
       sound: "default",
       priority: "high",
+      ...(job.ttlSeconds === undefined ? {} : { ttl: job.ttlSeconds }),
       ...(device.platform === "android" ? { channelId: ANDROID_CHANNEL_ID } : {}),
     }));
 

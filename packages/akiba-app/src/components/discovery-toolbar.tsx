@@ -30,7 +30,7 @@ export function DiscoveryToolbar({
       <View style={styles.searchField}>
         <Icon name="search" size={18} color={colors.muted} />
         <TextInput
-          accessibilityLabel="Search places, categories and cities"
+          accessibilityLabel={placeholder.includes("products") ? "Search places and products" : "Search places, categories and cities"}
           enterKeyHint="search"
           onChangeText={onChangeText}
           onSubmitEditing={onSubmit}

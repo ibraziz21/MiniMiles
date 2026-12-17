@@ -18,12 +18,14 @@ export const EXPO_PUSH_CHUNK_SIZE = 100;
 
 export type ExpoPushMessage = {
   to: string;
-  title: string;
-  body: string;
+  title?: string;
+  body?: string;
+  _contentAvailable?: boolean;
   data?: Record<string, unknown>;
   sound?: "default" | null;
   priority?: "default" | "normal" | "high";
   channelId?: string;
+  ttl?: number;
 };
 
 /** One entry of Expo's `data` array, positionally matched to the request. */

@@ -26,11 +26,12 @@ type MilesAmountProps = {
 
 export function MilesAmount({ amount, color = colors.ink, prefix = '', size = 'sm' }: MilesAmountProps) {
   const { icon, fontSize } = SIZES[size];
+  const formatted = `${prefix}${amount.toLocaleString('en-KE')}`;
   return (
     <View style={styles.row}>
-      <Image source={milesIcon} style={[styles.icon, { height: icon, width: icon }]} contentFit="contain" />
-      <Text style={[styles.amount, { color, fontSize }, size === 'lg' && styles.amountLarge]}>
-        {prefix}{amount.toLocaleString('en-KE')}
+      <Image accessible={false} source={milesIcon} style={[styles.icon, { height: icon, width: icon }]} contentFit="contain" />
+      <Text accessibilityLabel={`${formatted} Miles`} style={[styles.amount, { color, fontSize }, size === 'lg' && styles.amountLarge]}>
+        {formatted}
       </Text>
     </View>
   );

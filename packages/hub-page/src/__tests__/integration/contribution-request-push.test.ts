@@ -135,7 +135,10 @@ describe("migration 123 — contribution_requested push", () => {
     }
   });
 
+  // Not "feature_announcement": campaign templates were meant to stay
+  // push-eligible (062) and this body dropped them by mistake — 129 restores
+  // them; see marketing-push-enqueue.test.ts.
   it("still ignores templates that are not push-eligible", async () => {
-    expect(await enqueue("feature_announcement", "marketing")).toBeNull();
+    expect(await enqueue("custom_blast", "vouchers")).toBeNull();
   });
 });

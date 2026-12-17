@@ -11,12 +11,22 @@
 
 import { NextResponse } from "next/server";
 import { processPushJobs } from "@/lib/push/dispatch";
+import { processMerchantOrderPushes } from "@/lib/push/merchantOrders";
 
 export const dynamic = "force-dynamic";
 
 async function handle() {
-  const result = await processPushJobs();
-  return NextResponse.json({ ok: true, ...result });
+  if (process.env.COMMERCE_MERCHANT_PUSH_ENABLED !== "true") {
+    return NextResponse.json({ ok: true, ...await processPushJobs() });
+  }
+  const [buyer, merchant] = await Promise.allSettled([processPushJobs(), processMerchantOrderPushes()]);
+  const ok = buyer.status === "fulfilled" && merchant.status === "fulfilled" && merchant.value.unsettled === 0;
+  if (!ok) console.error("[process-push-jobs] could not complete a push batch");
+  return NextResponse.json({
+    ok,
+    ...(buyer.status === "fulfilled" ? buyer.value : { buyerError: true }),
+    ...(merchant.status === "fulfilled" ? { merchant: merchant.value } : { merchantError: true }),
+  }, { status: ok ? 200 : 503 });
 }
 
 export async function POST(req: Request) {

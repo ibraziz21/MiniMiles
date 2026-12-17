@@ -114,7 +114,9 @@ export async function registerForPushNotifications(
  */
 export async function unregisterPushNotifications(accessToken: string): Promise<void> {
   try {
-    await createApiClient({ accessToken }).unregisterDevice(await getInstallationId());
+    const client = createApiClient({ accessToken });
+    const installationId = await getInstallationId();
+    await Promise.all([client.unregisterDevice(installationId), client.clearOrderWatches(installationId)]);
   } catch (error) {
     // Best effort: the server also releases a token when it is re-registered
     // under a different account, so a failure here cannot leak

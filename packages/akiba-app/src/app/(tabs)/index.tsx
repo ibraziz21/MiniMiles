@@ -12,6 +12,9 @@ import { MerchantDirectoryCard } from '@/components/merchant-card';
 import { fundedBenefit, type FundedOffer, type MobileHome } from '@/contracts';
 import { ActivityIndicator, Icon, ScrollView, colors, fontFamily } from '@/design-system';
 import { FundedOfferClaim } from '@/components/funded-offer-claim';
+import { useFeatureFlags } from '@/config';
+import { ExploreProducts, openProductSearch } from '@/features/orders/product-discovery';
+import { ActiveOrderCard } from '@/features/orders/active-order-card';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type ScreenState =
@@ -53,6 +56,7 @@ export default function HomeScreen() {
       style={styles.screen}>
       <View style={styles.contentShell}>
         <HomeToolbar />
+        <ActiveOrderCard />
         {state.status === 'loading' ? (
           <View style={styles.centered}><ActivityIndicator color={colors.teal} /></View>
         ) : state.status === 'error' ? (
@@ -93,6 +97,7 @@ function HomeContent({ data, previouslyClaimed }: { data: MobileHome; previously
     <View>
       <ClaimableOffers offers={offers} onSelect={setSelectedOffer} />
       <PlaceList title="New on Akiba" places={newPlaces} />
+      <ExploreProducts />
       <VerifiedDiscovery highlights={data.feed.verifiedHighlights} />
       <PlaceList title="Places on Akiba" places={places} directoryLink />
 
@@ -206,6 +211,9 @@ function ClaimableOffers({ offers, onSelect }: { offers: FundedOffer[]; onSelect
 }
 
 function HomeToolbar() {
+  const { productDiscovery, onlineOrders } = useFeatureFlags();
+  const { accessToken } = useAuth();
+  const canDiscover = productDiscovery && onlineOrders && Boolean(accessToken);
   const [query, setQuery] = useState('');
 
   const submit = useCallback(() => {
@@ -220,9 +228,15 @@ function HomeToolbar() {
         onChangeText={setQuery}
         onOpenFilters={() => router.navigate({ pathname: '/merchants', params: { filterRequest: String(Date.now()) } })}
         onSubmit={submit}
-        placeholder="Search Akiba…"
+        placeholder={canDiscover ? "Search places and products…" : "Search Akiba…"}
         value={query}
       />
+      {canDiscover && query.trim() ? <Pressable accessibilityRole="button" onPress={() => openProductSearch(query)}
+        style={styles.searchProducts}>
+        <Icon name="shopping-bag" size={17} color={colors.tealDark} />
+        <Text numberOfLines={1} style={styles.searchText}>Search products for “{query.trim()}”</Text>
+        <Icon name="arrow-right" size={17} color={colors.tealDark} />
+      </Pressable> : null}
     </View>
   );
 }
@@ -342,6 +356,8 @@ const styles = StyleSheet.create({
   page: { paddingBottom: 88, paddingTop: 12 },
   contentShell: { alignSelf: 'center', maxWidth: 840, width: '100%' },
   centered: { alignItems: 'center', justifyContent: 'center', minHeight: 360 },
+  searchProducts: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
+  searchText: { flex: 1, color: colors.ink, fontFamily: fontFamily.sansSemiBold, fontSize: 14 },
   toolbarWrap: { marginBottom: 16, marginHorizontal: 16 },
   chipPressed: { backgroundColor: colors.tint, opacity: 0.88 },
   section: { marginBottom: 28 },

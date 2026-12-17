@@ -4,7 +4,7 @@ import { merchantStillSaved } from "./offerAlerts";
 import { anyVoucherStillUsable } from "./voucherExpiry";
 import { vapidConfigured } from "./vapid";
 import { nativePushConfigured } from "./expo";
-import { renderTemplate } from "./templates";
+import { isCommerceAlertTemplate, renderTemplate } from "./templates";
 import { buildPushPayload } from "./payload";
 import { sendWebPush } from "./adapters/web";
 import { sendNativePush } from "./adapters/native";
@@ -56,8 +56,6 @@ export function combineOutcomes(web: AdapterResult, native: AdapterResult): {
   error: string | null;
 } {
   const targets = web.targets + native.targets;
-  if (targets === 0) return { outcome: "no_active_subscriptions", error: null };
-
   const accepted = web.accepted + native.accepted;
   if ((web.configError || native.configError) && accepted === 0) {
     return { outcome: "config_error", error: web.lastError ?? native.lastError ?? "push configuration error" };
@@ -66,6 +64,8 @@ export function combineOutcomes(web: AdapterResult, native: AdapterResult): {
   if (web.anyRetryable || native.anyRetryable) {
     return { outcome: "retry", error: web.lastError ?? native.lastError ?? "one or more deliveries are retryable" };
   }
+
+  if (targets === 0) return { outcome: "no_active_subscriptions", error: null };
 
   return { outcome: "accepted", error: null };
 }
@@ -191,11 +191,20 @@ export async function processPushJobs(): Promise<{
       continue;
     }
 
-    const { data: prefs } = await admin
+    const commerceAlert = isCommerceAlertTemplate(job.template);
+    const { data: prefs, error: preferencesError } = await admin
       .from("hub_notification_preferences")
       .select("orders_enabled, vouchers_enabled, rewards_enabled, marketing_enabled, earnings_enabled")
       .eq("hub_user_id", job.hub_user_id)
       .maybeSingle();
+
+    if (commerceAlert && preferencesError) {
+      await admin.rpc("complete_web_push_job", {
+        p_job_id: job.job_id, p_outcome: "retry", p_error: "ORDER_PREFERENCES_UNAVAILABLE",
+      });
+      retried++;
+      continue;
+    }
 
     // One preference decision for the member, applied to every transport —
     // a category switched off must not leak through on a second channel.
@@ -207,6 +216,27 @@ export async function processPushJobs(): Promise<{
       });
       suppressed++;
       continue;
+    }
+
+    if (commerceAlert) {
+      const { data: ttl, error } = await admin.rpc("hub_commerce_push_ttl", {
+        p_notification_id: job.notification_id, p_recipient: job.hub_user_id,
+      });
+      if (error || !Number.isInteger(ttl) || ttl < 0) {
+        await admin.rpc("complete_web_push_job", {
+          p_job_id: job.job_id, p_outcome: "retry", p_error: "ORDER_ALERT_RELEVANCE_UNAVAILABLE",
+        });
+        retried++;
+        continue;
+      }
+      if (ttl === 0) {
+        await admin.rpc("complete_web_push_job", {
+          p_job_id: job.job_id, p_outcome: "suppressed", p_error: "ORDER_ALERT_STALE",
+        });
+        suppressed++;
+        continue;
+      }
+      job.ttlSeconds = ttl;
     }
 
     const webResult = webEnabled

@@ -25,6 +25,8 @@ export const mobileConfigSchema = z.object({
     // predates the flag fails safe — hidden — instead of refusing to
     // launch on a schema error.
     gifts: z.boolean().default(false),
+    productDiscovery: z.boolean().default(false),
+    onlineOrders: z.boolean().default(false),
   }),
   legal: z.object({
     privacyUrl: z.string().url(),
