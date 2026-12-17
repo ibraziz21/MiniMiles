@@ -299,6 +299,7 @@ describe("account deletion worker", () => {
     ]) {
       expect(tables).toContain(table);
     }
+    expect(state.deletes).toContainEqual({ table: "hub_order_live_watches", column: "buyer_id", value: "u1" });
   });
 
   it("skips steps already marked complete when replaying a request", async () => {

@@ -240,6 +240,7 @@ const STEP_EXECUTORS: Record<string, StepExecutor> = {
     );
     await deleteWhere(admin, "web_push_jobs", "hub_user_id", userId);
     await deleteWhere(admin, "web_push_subscriptions", "hub_user_id", userId);
+    await deleteWhere(admin, "hub_order_live_watches", "buyer_id", userId);
     await deleteWhere(admin, "hub_user_devices", "hub_user_id", userId);
   },
 

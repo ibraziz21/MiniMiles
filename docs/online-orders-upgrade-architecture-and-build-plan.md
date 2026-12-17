@@ -441,3 +441,9 @@ Using synthetic accounts, the merchant uploaded two photos, changed the cover an
 The merchant copied a business photo, renamed a gallery item, archived and restored an unused photo, changed the listing's secondary photo and reused the cover for a CSV draft. After publication, the gallery reported two listings for the same cover. The integration suite separately exercises completion and declined quotes, including stock consumption and release.
 
 The browser used React Native Web with simulated navigation, directory, Auth and object storage, plus local Hub, Platform, merchant and PostgreSQL services. The dashboard's billing banner was unpopulated by the fixture. The underlying test merchant had a provisioned subscription. No hosted services or real orders were changed. Native devices, hosted media permissions and performance under a large gallery load remain unverified.
+
+## Production schema cutover · 17 December 2026
+
+Applied Platform commerce migrations 193–214 and MiniMiles migrations 129–140 to the shared Supabase main project. The transaction ran Hub 129–131 first, then Platform 193–214, then Hub 132–140. Each group ran in number order. The combined SQL SHA-256 was `9e9cfaf43d658eefb323996d2a0a1ad039bde0bbff4b11965cc665a853a3db15`.
+
+The same transaction passed against a local restore of the production schema. A separate read-only production check confirmed that the commerce tables, buyer notification ingest, both notification worker claim functions, and order progress RPC exist. Pilot admission is paused with an empty cohort. Akiba Store matches one active merchant with an eligible subscription. The schema cutover copied no test catalogue, orders, users, or payments from staging.
