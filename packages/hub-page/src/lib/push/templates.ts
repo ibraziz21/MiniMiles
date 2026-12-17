@@ -1,3 +1,5 @@
+import { notificationType } from "@/lib/notifications/registry";
+
 export type PushCategory = "orders" | "refunds" | "vouchers" | "rewards" | "marketing" | "earnings";
 
 export interface RenderedNotification {
@@ -8,6 +10,55 @@ export interface RenderedNotification {
 // Copy is intentionally short -- it appears on lock screens (spec §11). Do
 // not interpolate order/voucher metadata into title or body.
 const TEMPLATES: Record<string, RenderedNotification> = {
+  commerce_revise_quote: {
+    title: "Review updated order terms",
+    body: "The merchant updated your order. Open Akiba to review and respond within two hours.",
+  },
+  commerce_merchant_response_overdue: {
+    title: "Order request expired",
+    body: "The merchant did not respond within 30 minutes. Open Akiba to view your order or browse other merchants.",
+  },
+  commerce_payment_review_overdue: {
+    title: "Payment review delayed",
+    body: "The merchant needs more time to review your payment. Open Akiba to check the latest status.",
+  },
+  commerce_dispatch: {
+    title: "Your order is on its way",
+    body: "The merchant marked your order as dispatched. Open Akiba to check the details.",
+  },
+  commerce_mark_pickup_ready: {
+    title: "Your order is ready for pickup",
+    body: "Open Akiba for the pickup location and collection deadline.",
+  },
+  commerce_fulfilment_overdue: {
+    title: "Your order is taking longer",
+    body: "The merchant missed the agreed dispatch or pickup-ready time. Open Akiba for the latest status.",
+  },
+  commerce_pickup_collection_reminder: {
+    title: "Your order is waiting for pickup",
+    body: "Open Akiba to check where and when to collect it.",
+  },
+  commerce_pickup_collection_due_soon: {
+    title: "Pickup deadline soon",
+    body: "Open Akiba to check your collection deadline.",
+  },
+  commerce_pickup_collection_overdue: {
+    title: "Pickup deadline passed",
+    body: "Open Akiba to see your order status and available next steps.",
+  },
+  commerce_propose_extension: {
+    title: "The merchant proposed a new deadline",
+    body: "Open Akiba to review the proposed time and choose whether to accept it.",
+  },
+  commerce_record_refund: {
+    title: "Merchant reported a refund", body: "Open Akiba to review the refund and confirm whether it reached you.",
+  },
+  commerce_decide_appeal: {
+    title: "Akiba updated your order case", body: "Open Akiba to read the decision and any next step.",
+  },
+  commerce_quote_revised: {
+    title: "A merchant sent you a quote", body: "Open Akiba to review the order terms and respond within two hours.",
+  },
   order_placed: { title: "Order received", body: "We've received your Akiba order." },
   order_accepted: { title: "Order accepted", body: "The merchant has accepted your order." },
   order_dispatched: { title: "Order on the way", body: "Your order has been dispatched." },
@@ -28,6 +79,10 @@ const TEMPLATES: Record<string, RenderedNotification> = {
     body: "A referral reward needs more time for review.",
   },
 };
+
+export function isCommerceAlertTemplate(template: string): boolean {
+  return notificationType(template)?.actionKind === "commerce_order";
+}
 
 export function renderTemplate(
   template: string,

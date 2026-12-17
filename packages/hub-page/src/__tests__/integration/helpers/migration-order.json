@@ -938,5 +938,153 @@
   {
     "repo": "platform",
     "file": "172_till_purchase_proofs_and_visit_evidence.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "173_notification_event_outbox.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "178_notification_event_outbox_store.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "179_voucher_qualification_and_offer_events.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "180_voucher_presentation_status_history.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "181_voucher_offer_cap_and_window_availability.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "183_funded_voucher_offer_cap_source.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "184_miles_balance_projection.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "185_atomic_catalog_redemption.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "186_identity_merge_foundation.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "187_phone_identity_normalization.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "188_merge_aware_merchant_reporting.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "189_store_attribution.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "190_purchase_batch_ingestion.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "191_void_reissue_invoice_ambiguous_partner_id.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "193_commerce_foundation.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "194_commerce_accounting_and_deadlines.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "195_commerce_staff_alerts.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "196_commerce_incident_followup.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "197_commerce_buyer_alerts.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "198_commerce_merchant_device_push.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "199_commerce_catalogue_publishing.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "200_commerce_checkout_preview.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "201_commerce_order_decisions.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "202_commerce_payment_flow.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "203_commerce_handover.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "204_commerce_fulfilment_alerts.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "205_commerce_order_resolution.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "206_commerce_refunds_and_appeals.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "207_commerce_merchant_quotes.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "208_commerce_pilot_operations.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "209_commerce_discovery_imports.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "210_commerce_variants_and_gallery.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "211_commerce_reported_payment_reference_recovery.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "212_commerce_credit_miles_on_completion.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "213_commerce_import_ready_by_default.sql"
+  },
+  {
+    "repo": "platform",
+    "file": "214_commerce_import_whole_stock_decimals.sql"
+  },
+  {
+    "repo": "minimiles",
+    "file": "131_hub_notification_rpc_namespace.sql"
   }
 ]

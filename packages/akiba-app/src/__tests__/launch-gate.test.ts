@@ -17,6 +17,8 @@ function config(overrides: Partial<MobileConfig> = {}): MobileConfig {
       discoveryContributions: false,
       milesEarnedNotifications: false,
       gifts: false,
+      productDiscovery: false,
+      onlineOrders: false,
     },
     legal: {
       privacyUrl: 'https://app.akibamiles.com/privacy-policy',

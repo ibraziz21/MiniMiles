@@ -17,6 +17,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/internal/process-notification-events",
+      "schedule": "*/1 * * * *"
+    },
+    {
       "path": "/api/internal/process-push-jobs",
       "schedule": "*/1 * * * *"
     },

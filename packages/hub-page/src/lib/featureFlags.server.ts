@@ -147,6 +147,15 @@ export function nativeGiftsFlag(env: FlagEnvironment = process.env): FeatureFlag
   return { enabled: true, reason: null };
 }
 
+/** Profile entry for the buyer order history. Existing order links keep working when hidden. */
+export function nativeOnlineOrdersFlag(env: FlagEnvironment = process.env): FeatureFlagResult {
+  return evaluate(isTruthy(env.MOBILE_ONLINE_ORDERS_ENABLED), isConfigured(env.AKIBA_API_URL), "Commerce API URL missing");
+}
+
+export function nativeProductDiscoveryFlag(env: FlagEnvironment = process.env): FeatureFlagResult {
+  return evaluate(isTruthy(env.MOBILE_PRODUCT_DISCOVERY_ENABLED), nativeOnlineOrdersFlag(env).enabled, "Online orders disabled");
+}
+
 export function getAllFeatureFlags(env: FlagEnvironment = process.env) {
   return {
     walletLinking: walletLinkingFlag(env),
@@ -156,5 +165,7 @@ export function getAllFeatureFlags(env: FlagEnvironment = process.env) {
     percentFundedOffersV1: percentFundedOffersV1Flag(env),
     multiMerchantFundedOffersV1: multiMerchantFundedOffersV1Flag(env),
     nativeGifts: nativeGiftsFlag(env),
+    nativeOnlineOrders: nativeOnlineOrdersFlag(env),
+    nativeProductDiscovery: nativeProductDiscoveryFlag(env),
   };
 }

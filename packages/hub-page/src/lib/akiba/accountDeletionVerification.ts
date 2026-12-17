@@ -88,6 +88,7 @@ async function resolveUserColumn(sql: SqlRunner, table: string): Promise<string 
   );
   if (rows.length === 0) return "absent";
   const columns = new Set(rows.map((row) => row.column_name));
+  if (table === "hub_order_live_watches") return columns.has("buyer_id") ? "buyer_id" : null;
   return USER_COLUMNS.find((candidate) => columns.has(candidate)) ?? null;
 }
 

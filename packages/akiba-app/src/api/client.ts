@@ -1,6 +1,7 @@
 import { profileActivitySchema, profileSharesSchema, savedPlacesSchema } from '@/contracts/profile-library';
 import { voucherPresentationSchema, voucherPresentationStatusSchema } from '@/contracts/owned-vouchers';
 import { welcomeOfferResponseSchema, type WelcomeOffer } from '@/contracts/welcome-offer';
+import { orderTrackingFeedSchema, orderWatchResultSchema, type OrderWatch } from '@/contracts/order-tracking';
 import {
   contributionRequestSchema,
   contributionSubmitResultSchema,
@@ -9,6 +10,12 @@ import {
   type ContributionRequest,
   type MerchantContributionStatus,
 } from '@/contracts/contribution';
+import {
+  checkoutPreviewInputSchema, checkoutPreviewSchema, checkoutRequestSchema, commerceCommandResultSchema,
+  commerceActiveOrderSchema, commerceBuyerQuoteCodeSchema, commerceQuoteVouchersSchema,
+  commerceOrderListSchema, commerceOrderResultSchema, commercePaymentReferenceSchema, commercePinSchema, commerceShopSchema, commerceProductSchema, discoveryPageSchema,
+  type BuyerCaseAction, type BuyerHandoverAction, type BuyerPaymentAction, type BuyerResolutionAction, type CheckoutPreviewInput, type CheckoutRequest,
+} from '@/contracts/commerce';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import type { z } from 'zod';
@@ -124,7 +131,7 @@ function getNativePlatform(): 'ios' | 'android' {
   throw new Error('The Akiba API client is only available on iOS and Android');
 }
 
-function createRequestId() {
+export function createRequestId() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
     const random = Math.floor(Math.random() * 16);
     const value = character === 'x' ? random : (random & 0x3) | 0x8;
@@ -196,6 +203,7 @@ export function createApiClient({ accessToken }: ApiClientOptions = {}) {
     path: string,
     schema: z.ZodType<T, z.ZodTypeDef, unknown>,
     requestBody?: unknown,
+    idempotencyKey?: string,
   ): Promise<T> {
     if (!accessToken) {
       return Promise.reject(new Error(`${method} ${path} requires an authenticated access token`));
@@ -210,6 +218,7 @@ export function createApiClient({ accessToken }: ApiClientOptions = {}) {
       'X-Request-Id': createRequestId(),
       Authorization: `Bearer ${accessToken}`,
     };
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
 
     const response = await fetchWithTimeout(`${getApiBaseUrl()}${path}`, {
       method,
@@ -231,6 +240,108 @@ export function createApiClient({ accessToken }: ApiClientOptions = {}) {
   return {
     getConfig(): Promise<MobileConfig> {
       return get('/api/v1/config', mobileConfigSchema);
+    },
+    async discoverProducts(filters: { q?: string; method?: 'all' | 'delivery' | 'pickup'; category?: string; cursor?: string; limit?: number }) {
+      if (!accessToken) throw new ApiRequestError('Sign in to discover products.', 401, null);
+      const page = await get(`/api/v1/commerce/products${toQueryString(filters)}`, discoveryPageSchema);
+      return { ...page, products: page.products.map(product => ({
+        ...product, photoUrl: `${getApiBaseUrl()}/api/v1/commerce/products/${product.id}/photo?v=${product.version}`,
+      })) };
+    },
+    async getCommerceShop(merchantId: string, focusId?: string) {
+      if (!accessToken) throw new ApiRequestError('Sign in to view this shop.', 401, null);
+      const shop = await get(`/api/v1/commerce/shops/${encodeURIComponent(merchantId)}`, commerceShopSchema);
+      if (shop.merchantId !== merchantId) throw new Error('The Shop response belongs to a different merchant.');
+      // Covers retain their public path when replaced. A fresh URL avoids
+      // reusing the previous decoded image after a catalogue refresh.
+      // Discovery can link to an item beyond the shop's first 100 products.
+      if (focusId && !shop.products.some(item => item.id === focusId)) {
+        try {
+          const { product } = await get(`/api/v1/commerce/products/${encodeURIComponent(focusId)}`, commerceProductSchema);
+          if (product.id === focusId && product.merchantId === merchantId) shop.products.unshift(product);
+        } catch (error) {
+          if (!(error instanceof ApiRequestError && error.status === 404)) throw error;
+        }
+      }
+      const coverVersion = Date.now();
+      return shop.products.map(({ photoPath, photoIds, ...product }) => ({
+        ...product,
+        ...(photoPath && photoIds?.length ? {
+          photoUrls: photoIds.map(id => `${getApiBaseUrl()}${photoPath}?photoId=${id}&v=${coverVersion}`),
+        } : {}),
+        photoUrl: photoPath ? `${getApiBaseUrl()}${photoPath}?v=${coverVersion}` : null,
+      }));
+    },
+    getCommerceOrders(cursor?: string) {
+      if (!accessToken) return Promise.reject(new ApiRequestError('Sign in to view orders.', 401, null));
+      return get(`/api/v1/commerce/orders${toQueryString({ cursor })}`, commerceOrderListSchema);
+    },
+    getOrderTracking() {
+      return get('/api/v1/me/order-tracking', orderTrackingFeedSchema);
+    },
+    watchOrder(input: OrderWatch) {
+      return mutate('POST', '/api/v1/me/order-tracking', orderWatchResultSchema, input);
+    },
+    clearOrderWatches(installationId: string) {
+      return mutate('DELETE', '/api/v1/me/order-tracking', orderWatchResultSchema, { installationId });
+    },
+    getActiveCommerceOrder() {
+      if (!accessToken) return Promise.reject(new ApiRequestError('Sign in to view orders.', 401, null));
+      return get('/api/v1/commerce/orders/active', commerceActiveOrderSchema);
+    },
+    createCommerceQuoteCode() {
+      return mutate('POST', '/api/v1/commerce/quote-code', commerceBuyerQuoteCodeSchema, {}, createRequestId());
+    },
+    getCommerceQuoteVouchers(id: string) {
+      if (!accessToken) return Promise.reject(new ApiRequestError('Sign in to view vouchers.', 401, null));
+      return get(`/api/v1/commerce/orders/${encodeURIComponent(id)}/quote-vouchers`, commerceQuoteVouchersSchema);
+    },
+    getCommerceOrder(id: string) {
+      if (!accessToken) return Promise.reject(new ApiRequestError('Sign in to view this order.', 401, null));
+      return get(`/api/v1/commerce/orders/${encodeURIComponent(id)}`, commerceOrderResultSchema);
+    },
+    getCommerceHandoverPin(id: string) {
+      if (!accessToken) return Promise.reject(new ApiRequestError('Sign in to view the handover PIN.', 401, null));
+      return get(`/api/v1/commerce/orders/${encodeURIComponent(id)}/handover-pin`, commercePinSchema);
+    },
+    recordCommerceHandover(id: string, expectedVersion: number, input: BuyerHandoverAction, idempotencyKey: string) {
+      const { action, ...details } = input;
+      return mutate('POST', `/api/v1/commerce/orders/${encodeURIComponent(id)}/commands/${action}`,
+        commerceCommandResultSchema, { schemaVersion: 1, expectedVersion, ...details }, idempotencyKey);
+    },
+    resolveCommerceOrder(id: string, expectedVersion: number, input: BuyerResolutionAction | BuyerCaseAction, idempotencyKey: string) {
+      const { action, ...details } = input;
+      return mutate('POST', `/api/v1/commerce/orders/${encodeURIComponent(id)}/commands/${action}`,
+        commerceCommandResultSchema, { schemaVersion: 1, expectedVersion, ...details }, idempotencyKey);
+    },
+    respondToCommerceQuote(id: string, action: 'accept_quote' | 'decline_quote',
+      order: { aggregateVersion: number; quoteRevision: number; voucherId?: string; expectedVoucherDiscountMinor?: number }, idempotencyKey: string) {
+      return mutate('POST', `/api/v1/commerce/orders/${encodeURIComponent(id)}/commands/${action}`,
+        commerceCommandResultSchema, { schemaVersion: 1, expectedVersion: order.aggregateVersion, quoteRevision: order.quoteRevision,
+          ...(action === 'accept_quote' && order.voucherId ? { voucherId: order.voucherId, expectedVoucherDiscountMinor: order.expectedVoucherDiscountMinor } : {}),
+        }, idempotencyKey);
+    },
+    submitCommercePayment(id: string, expectedVersion: number, payment: BuyerPaymentAction, idempotencyKey: string) {
+      const payload = payment.action === 'submit_reference'
+        ? { quoteRevision: payment.quoteRevision, reference: commercePaymentReferenceSchema.parse(payment.reference) }
+        : { reason: payment.reason.trim() };
+      return mutate('POST', `/api/v1/commerce/orders/${encodeURIComponent(id)}/commands/${payment.action}`,
+        commerceCommandResultSchema, { schemaVersion: 1, expectedVersion, ...payload }, idempotencyKey);
+    },
+    async previewCheckout(input: CheckoutPreviewInput) {
+      const payload = checkoutPreviewInputSchema.parse(input);
+      const preview = await mutate('POST', '/api/v1/commerce/orders/preview', checkoutPreviewSchema, { schemaVersion: 1, ...payload });
+      if (preview.merchantId !== input.merchantId || preview.method !== input.method ||
+        preview.items.length !== input.items.length || input.items.some((item) =>
+          !preview.items.some((priced) => priced.productId === item.productId && priced.quantity === item.quantity))) {
+        throw new Error('The order review did not match your cart.');
+      }
+      return preview;
+    },
+    sendOrderRequest(request: CheckoutRequest, idempotencyKey: string) {
+      const payload = checkoutRequestSchema.parse(request);
+      return mutate('POST', '/api/v1/commerce/orders', commerceCommandResultSchema,
+        { schemaVersion: 1, expectedVersion: 0, ...payload }, idempotencyKey);
     },
     getBootstrap(): Promise<MobileBootstrap> {
       if (!accessToken) {

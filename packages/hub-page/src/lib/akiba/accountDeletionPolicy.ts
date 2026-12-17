@@ -169,6 +169,7 @@ export const DELETION_INVENTORY: InventoryRow[] = [
       "web_push_jobs",
       "web_push_subscriptions",
       "hub_user_devices",
+      "hub_order_live_watches",
     ],
     action: "delete",
     retention: NO_RETENTION_NEEDED,
@@ -177,7 +178,7 @@ export const DELETION_INVENTORY: InventoryRow[] = [
       "endpoints (web_push_subscriptions) and native device tokens (hub_user_devices, " +
       "101_native_push_devices.sql). Delivery rows must go first — web_push_deliveries." +
       "subscription_id has no ON DELETE action, and a campaign job's deliveries can point at " +
-      "this member's subscription.",
+      "this member's subscription. Order Live Activity and progress registrations are also deleted for the buyer.",
   },
   {
     id: "wallet_links",

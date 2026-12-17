@@ -4,16 +4,14 @@ import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import { createApiClient } from '@/api';
 import { useAuth } from '@/auth';
-import type { MobileOverview } from '@/contracts';
 import { Icon } from '@/design-system';
 import { Action, Card, Loading, Notice, Pills, palette, ui } from './ui';
 import { useProfileResource } from './use-profile-resource';
 
-export function MyRewards({ balance, refresh }: { balance: MobileOverview['balance']; refresh: number }) {
+export function MyRewards({ refresh }: { refresh: number }) {
   const { accessToken } = useAuth();
   const [status, setStatus] = useState<'active' | 'redeemed' | 'expired'>('active');
   return <View style={ui.stack}>
-    <Card><View style={ui.row}><View style={ui.flex}><Text style={ui.meta}>Available balance</Text><Text style={ui.heading}>{balance.hasBalance ? balance.balance.toLocaleString('en-KE') : '—'} Miles</Text></View><Action label="View activity" icon="arrow-right" onPress={() => router.push('/profile/activity')} /></View></Card>
     <Pills value={status} onChange={setStatus} options={[{ value: 'active', label: 'Active' }, { value: 'redeemed', label: 'Used' }, { value: 'expired', label: 'Expired' }]} />
     <VoucherList key={status} status={status} accessToken={accessToken} refresh={refresh} />
   </View>;

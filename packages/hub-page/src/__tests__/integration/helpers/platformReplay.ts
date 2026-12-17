@@ -70,6 +70,10 @@ const SUPABASE_SCAFFOLD = `
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF; END $$;
+-- Other local suites may create the cluster-wide role first without its
+-- Supabase bypass attribute. Restore it explicitly so suite order cannot
+-- turn service-role permission checks into silent zero-row results.
+ALTER ROLE service_role BYPASSRLS;
 -- Mirror Supabase's broad public-relation defaults. Without this, local view
 -- ACL tests can pass only because the dangerous production grants are absent.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
