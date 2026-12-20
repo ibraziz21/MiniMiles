@@ -689,6 +689,28 @@ describe("signed buyer deadline alert simulation", () => {
 
   afterAll(() => vi.unstubAllEnvs());
 
+  it("claims only commerce events for the pilot worker", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const eventKey = randomUUID(), offerKey = randomUUID();
+      const target = randomUUID();
+      await client.query(`INSERT INTO notification_event_outbox
+        (event_key,event_type,occurred_at,aggregate_type,aggregate_id,aggregate_version,subject_canonical_id,merchant_id,correlation_id)
+        VALUES ($1,'commerce.payment_review_overdue',now(),'commerce_order',$3,1,
+          (SELECT canonical_id FROM hub_user_canonicals WHERE hub_user_id=$4),$5,$3),
+          ($2,'voucher_offer.published',now(),'voucher_offer',$3,NULL,NULL,$5,$3)`, [eventKey,offerKey,target,buyer,merchant]);
+      const { rows } = await client.query("SELECT event_key,event_type FROM commerce_claim_notification_event_jobs($1,100)", ["pilot-claim-fixture"]);
+      expect(rows).toContainEqual({event_key:eventKey,event_type:"commerce.payment_review_overdue"});
+      expect(rows.every(row => row.event_type.startsWith("commerce."))).toBe(true);
+      expect((await client.query("SELECT processing_by FROM notification_event_outbox WHERE event_key=$1", [offerKey])).rows)
+        .toEqual([{processing_by:null}]);
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
   async function overduePayment(reference: string) {
     const accepted = (await accept((await create(undefined, "mpesa")).order)).order;
     const { order } = await command("buyer", buyer, "submit_reference", {

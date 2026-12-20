@@ -1092,6 +1092,10 @@
     "file": "216_commerce_seller_only_pilot.sql"
   },
   {
+    "repo": "platform",
+    "file": "217_commerce_notification_outbox_worker.sql"
+  },
+  {
     "repo": "minimiles",
     "file": "131_hub_notification_rpc_namespace.sql"
   }

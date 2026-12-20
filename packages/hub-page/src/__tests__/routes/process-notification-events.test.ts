@@ -9,7 +9,7 @@
  * one event throwing does not abandon the rest of the batch, and that the
  * retention sweeps cannot fail a run which delivered notifications.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const MEMBER = "11111111-1111-4111-8111-111111111111";
 const CANONICAL = "1e9d6a2c-1b4f-4c8a-9d3e-2f5a7b8c9d01";
@@ -144,6 +144,29 @@ describe("authentication", () => {
     });
     expect((await POST(crossed)).status).toBe(401);
     expect(rpcCalls("claim_hub_notification_event_jobs")).toEqual([]);
+  });
+});
+
+describe("cross-service commerce scheduling", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("dispatches the Platform worker with its dedicated credential after Hub cron authorization", async () => {
+    vi.stubEnv("COMMERCE_DEADLINE_WORKER_SECRET", "commerce-secret");
+    vi.stubEnv("AKIBA_API_URL", "https://platform.example.test");
+    const upstream = vi.fn().mockResolvedValueOnce(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", upstream);
+    expect((await GET(cronRequest("wrong"))).status).toBe(401);
+    expect(upstream).not.toHaveBeenCalled();
+
+    const result = await GET(cronRequest());
+    expect(await result.json()).toMatchObject({ commerce: { ok: true } });
+    expect(upstream).toHaveBeenCalledWith(new URL("https://platform.example.test/api/internal/commerce-deadline-worker"), expect.objectContaining({
+      headers: { Authorization: "Bearer commerce-secret" },
+      redirect: "error",
+    }));
   });
 });
 

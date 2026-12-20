@@ -24,17 +24,38 @@ import {
   processNotificationEvents,
 } from "@/lib/notifications/eventWorker";
 
+async function runPlatformCommerce() {
+  const secret = process.env.COMMERCE_DEADLINE_WORKER_SECRET;
+  const base = process.env.AKIBA_API_URL;
+  if (!secret || !base) return null;
+
+  try {
+    const response = await fetch(new URL("/api/internal/commerce-deadline-worker", base), {
+      headers: { Authorization: `Bearer ${secret}` },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (response.ok) return { ok: true };
+    console.error("[process-notification-events] commerce deadline worker returned", response.status);
+  } catch {
+    console.error("[process-notification-events] commerce deadline worker unavailable");
+  }
+  return { ok: false };
+}
+
 async function drain() {
   try {
-    const [result, orderTracking] = await Promise.all([
+    const [result, orderTracking, commerce] = await Promise.all([
       processNotificationEvents(),
       dispatchOrderTracking().catch(() => ({ failed: true })),
+      runPlatformCommerce(),
     ]);
     // Returned with every run so a backlog or a dead letter is visible in the
     // cron's own response, rather than only in a query someone has to think
     // to run (§8's oldest-pending-age and dead-letter monitoring).
     const health = await notificationEventQueueHealth();
-    return NextResponse.json({ ok: true, ...result, health, ...(orderTracking ? { orderTracking } : {}) });
+    return NextResponse.json({ ok: true, ...result, health, ...(orderTracking ? { orderTracking } : {}), ...(commerce ? { commerce } : {}) });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "notification_event_worker_failed";
