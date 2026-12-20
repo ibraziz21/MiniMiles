@@ -1,0 +1,155 @@
+{
+  "contractVersion": 1,
+  "scope": "Synthetic Phase 1 acceptance inputs and expected outcomes; the new lifecycle is not implemented by these fixtures.",
+  "ids": {
+    "buyerUserId": "22222222-2222-4222-8222-222222222222",
+    "merchantId": "33333333-3333-4333-8333-333333333333",
+    "orderId": "11111111-1111-4111-8111-111111111111"
+  },
+  "createRequest": {
+    "idempotencyKey": "55555555-5555-4555-8555-555555555555",
+    "body": {
+      "schemaVersion": 1,
+      "expectedVersion": 0,
+      "merchantId": "33333333-3333-4333-8333-333333333333",
+      "items": [
+        {
+          "productId": "66666666-6666-4666-8666-666666666666",
+          "quantity": 1
+        }
+      ],
+      "fulfilment": {
+        "method": "delivery",
+        "address": "Synthetic test address, Nairobi"
+      },
+      "payment": {
+        "timing": "prepaid",
+        "instrument": "mpesa"
+      },
+      "voucherId": "77777777-7777-4777-8777-777777777777"
+    }
+  },
+  "financials": {
+    "currency": "KES",
+    "subtotalMinor": 160000,
+    "discountMinor": 15000,
+    "merchandisePaidMinor": 145000,
+    "deliveryMinor": 25000,
+    "totalMinor": 170000,
+    "refundableMinor": 145000,
+    "rewardBasisMinor": 145000
+  },
+  "clocks": {
+    "requestCreatedAt": "2026-12-02T08:00:00.000Z",
+    "merchantResponseDueAt": "2026-12-02T08:30:00.000Z",
+    "quoteSentAt": "2026-12-02T08:10:00.000Z",
+    "buyerResponseDueAt": "2026-12-02T10:10:00.000Z",
+    "receiptConfirmedAt": "2026-12-03T12:00:00.000Z",
+    "refundRequestDueAt": "2026-12-10T12:00:00.000Z"
+  },
+  "scenarios": [
+    {
+      "id": "prepaid_delivery",
+      "expected": [
+        "voucher_redeemed_on_acknowledgement",
+        "no_miles_before_completion",
+        "refund_excludes_delivery",
+        "voucher_restored_once"
+      ]
+    },
+    {
+      "id": "cash_pickup",
+      "expected": [
+        "cash_and_handover_independent",
+        "miles_at_completion",
+        "paid_allowance_shortage_uses_overage"
+      ]
+    },
+    {
+      "id": "mpesa_handover_first",
+      "expected": [
+        "handover_confirmed_waiting_payment",
+        "no_completion_before_acknowledgement"
+      ]
+    },
+    {
+      "id": "third_revision",
+      "merchantRevisionCount": 2,
+      "command": "revise_quote",
+      "expectedError": "REVISION_LIMIT_REACHED"
+    },
+    {
+      "id": "stock_race",
+      "available": 1,
+      "competingAcceptances": 2,
+      "expectedAccepted": 1,
+      "expectedPartialHolds": 0
+    },
+    {
+      "id": "expiry_payment_race",
+      "expected": [
+        "payment_claim_serializes_with_expiry",
+        "no_silent_paid_closure"
+      ]
+    },
+    {
+      "id": "refund_spent_miles",
+      "balanceBeforeReversal": 20,
+      "reversalMiles": 50,
+      "futureCreditMiles": 40,
+      "expectedNetAfterReversal": -30,
+      "expectedNetAfterCredit": 10
+    },
+    {
+      "id": "pin_race",
+      "expected": [
+        "single_handover",
+        "pin_not_returned_to_merchant",
+        "reused_pin_denied"
+      ]
+    },
+    {
+      "id": "issue_timeout_race",
+      "expected": [
+        "open_issue_blocks_timeout",
+        "no_fabricated_receipt_timestamp"
+      ]
+    },
+    {
+      "id": "admin_permissions",
+      "deniedRoles": [
+        "finance_admin",
+        "ops_admin",
+        "synthetic_super_admin"
+      ],
+      "allowedRole": "real_active_super_admin"
+    },
+    {
+      "id": "duplicate_delivery",
+      "expected": [
+        "one_incident_per_trigger_version",
+        "read_is_not_case_resolution",
+        "one_reward_receipt_producer"
+      ]
+    },
+    {
+      "id": "refund_report_only",
+      "expected": [
+        "case_open",
+        "no_voucher_restoration",
+        "no_automatic_confirmed_refund"
+      ]
+    }
+  ],
+  "notificationSignatureVector": {
+    "body": "{\"eventId\":\"commerce:11111111-1111-4111-8111-111111111111:7:payment_review_overdue\",\"eventType\":\"commerce.payment_review_overdue\",\"schemaVersion\":1,\"occurredAt\":\"2026-12-02T08:30:00.000Z\",\"producer\":\"akiba-platform\",\"aggregateType\":\"commerce_order\",\"aggregateId\":\"11111111-1111-4111-8111-111111111111\",\"aggregateVersion\":7,\"subjectCanonicalId\":\"22222222-2222-4222-8222-222222222222\",\"merchantId\":\"33333333-3333-4333-8333-333333333333\",\"correlationId\":\"44444444-4444-4444-8444-444444444444\",\"data\":{\"orderReference\":\"AK-7F3K\",\"deadlineVersion\":1,\"dueAt\":\"2026-12-02T08:30:00.000Z\"}}",
+    "timestamp": 1796200200,
+    "requestId": "88888888-8888-4888-8888-888888888888",
+    "method": "POST",
+    "path": "/api/internal/notification-events",
+    "keyId": "phase0-public-fixture",
+    "secret": "phase0-public-fixture-key-never-use-in-production",
+    "canonical": "1796200200\n88888888-8888-4888-8888-888888888888\nPOST\n/api/internal/notification-events\ne335a343ee5b28140afa5567fa323ae2f3347ff98279765d356daeb8cf04057a",
+    "signature": "a7ea790a25137e1143640bbb8bf73831f05de1731e20a351e8f30591ca116ed5"
+  }
+}

@@ -89,6 +89,8 @@ function VoucherContent({ id }: { id: string }) {
   const preparing = status === 'pending' || status === 'claiming';
   const statusLabel = status === 'issued' ? 'Ready' : status === 'redeemed' ? 'Used' : status === 'expired' ? 'Expired' : preparing ? 'Preparing' : 'Unavailable';
   const merchantName = detail?.merchantName ?? entitlement?.merchants[0]?.name ?? 'AkibaMiles';
+  const eligibleMerchants = entitlement?.merchants.map((merchant) => merchant.name).join(', ') || detail?.merchantName || null;
+  const voucherDescription = eligibleMerchants ? `This voucher for ${eligibleMerchants}` : 'This voucher';
   const voucherBenefit = detail ? benefit(detail, entitlement) : null;
   const qrSize = Math.min(272, width - 104);
   const closeQr = () => controller.close();
@@ -117,11 +119,12 @@ function VoucherContent({ id }: { id: string }) {
               </View>
               <View style={styles.tear}><View style={styles.notch} /><View style={styles.dashes} /><View style={styles.notch} /></View>
               <View style={styles.redeem}>
-                {status === 'redeemed' && detail.redeemedAt ? <Text style={styles.body}>Used {formatDate(detail.redeemedAt)}</Text> : null}
+                {eligibleMerchants ? <Text style={styles.body}>Accepted at: {eligibleMerchants}</Text> : null}
+                {status === 'redeemed' ? <Text style={styles.body}>{voucherDescription} has already been used.{detail.redeemedAt ? ` Used on ${formatDate(detail.redeemedAt)}.` : ''}</Text> : null}
                 {expiry && (status === 'issued' || status === 'expired') ? (
                   <View style={styles.fact}>
                     <Icon name="clock" size={16} color={colors.muted} />
-                    <Text style={styles.body}>{status === 'expired' ? 'Expired' : 'Use by'} {formatDate(expiry)}</Text>
+                    <Text style={styles.body}>{status === 'expired' ? `${voucherDescription} expired on ${formatDate(expiry)}.` : `Use by ${formatDate(expiry)}`}</Text>
                   </View>
                 ) : null}
                 {status === 'issued' && minimumSpend != null && minimumSpend > 0 ? (
@@ -146,7 +149,7 @@ function VoucherContent({ id }: { id: string }) {
               <Text accessibilityRole="header" style={styles.section}>Where to use it</Text>
               {entitlement?.merchants.length ? (
                 <>
-                  <Text style={styles.body}>{entitlement.merchantCount > 1 ? `Use once at any of ${entitlement.merchantCount} participating places.` : 'Use once at this place.'}</Text>
+                  <Text style={styles.body}>{entitlement.merchantCount > 1 ? `Eligible at ${entitlement.merchantCount} participating places.` : 'Eligible at this place.'}</Text>
                   {entitlement.merchants.map((merchant) => <Text key={merchant.id || merchant.slug} style={styles.place}>{merchant.name}</Text>)}
                 </>
               ) : <Text style={styles.body}>{detail.merchantName ?? 'Place details unavailable'}</Text>}
@@ -172,7 +175,8 @@ function VoucherContent({ id }: { id: string }) {
           <View style={styles.qrBackdrop}>
             <ScrollView contentContainerStyle={styles.qrScroll} keyboardShouldPersistTaps="handled">
               <View accessibilityViewIsModal style={styles.qrPanel}>
-                <Text style={styles.qrMerchant}>{merchantName}</Text>
+                <Text style={styles.qrMerchant}>{eligibleMerchants ?? merchantName}</Text>
+                <Text style={styles.body}>Status: {statusLabel}</Text>
                 <Text accessibilityRole="header" style={styles.section}>{voucherBenefit}</Text>
                 <Text style={styles.qrHint}>Show this to the cashier before paying.</Text>
                 {live && presentation.kind === 'ready' ? (
@@ -188,7 +192,7 @@ function VoucherContent({ id }: { id: string }) {
                     <PrimaryButton label="Try again" onPress={() => controller.open()} />
                   </>
                 ) : (
-                  <View style={styles.loading}><ActivityIndicator color={colors.teal} /><Text style={styles.body}>Preparing your QR…</Text></View>
+                  <View style={styles.loading}><ActivityIndicator color={colors.teal} /><Text style={styles.body}>Refreshing your voucher QR…</Text></View>
                 )}
                 <TextButton label="Close QR" onPress={closeQr} />
               </View>

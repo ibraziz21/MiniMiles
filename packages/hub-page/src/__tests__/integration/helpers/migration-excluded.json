@@ -313,5 +313,60 @@
     "repo": "minimiles",
     "file": "127_push_delivery_tokens_and_scan_locks.sql",
     "error": "relation \"native_push_deliveries\" does not exist"
+  },
+  {
+    "repo": "minimiles",
+    "file": "129_restore_marketing_push_enqueue.sql",
+    "error": "relation \"web_push_jobs\" does not exist"
+  },
+  {
+    "repo": "minimiles",
+    "file": "130_notification_event_ingest.sql",
+    "error": "relation \"notification_outbox\" does not exist"
+  },
+  {
+    "repo": "minimiles",
+    "file": "132_commerce_buyer_notifications.sql",
+    "error": "requires Hub 130 and its legacy notification outbox baseline; applied in the commerce alert integration suite"
+  },
+  {
+    "repo": "minimiles",
+    "file": "133_commerce_revised_terms_notifications.sql",
+    "error": "requires Hub 132 and its legacy notification outbox baseline; applied in the commerce alert integration suite"
+  },
+  {
+    "repo": "minimiles",
+    "file": "134_commerce_fulfilment_notifications.sql",
+    "error": "requires Hub 133 and its legacy notification outbox baseline; applied in the commerce alert integration suite"
+  },
+  {
+    "repo": "minimiles",
+    "file": "135_commerce_extension_notifications.sql",
+    "error": "requires Hub 134 and its legacy notification outbox baseline; applied in the commerce alert integration suite"
+  },
+  {
+    "repo": "minimiles",
+    "file": "136_commerce_refund_notifications.sql",
+    "error": "requires Hub 135 and its legacy notification outbox baseline; applied in the commerce alert integration suite"
+  },
+  {
+    "repo": "minimiles",
+    "file": "137_commerce_merchant_quote_notifications.sql",
+    "error": "requires Hub 136 and its legacy notification outbox baseline; applied in the commerce alert integration suite"
+  },
+  {
+    "repo": "minimiles",
+    "file": "138_hub_order_live_tracking.sql",
+    "error": "Requires Hub notification preferences and device registration tables. Exercised by the buyer live order tracking integration fixture with both prerequisite tables."
+  },
+  {
+    "repo": "minimiles",
+    "file": "139_hub_order_tracking_card.sql",
+    "error": "Extends Hub 138's tracking feed and is exercised by the same buyer live order tracking integration fixture."
+  },
+  {
+    "repo": "minimiles",
+    "file": "140_hub_phone_order_progress.sql",
+    "error": "Extends Hub 138's phone tracking claims and is exercised by the same buyer live order tracking integration fixture."
   }
 ]

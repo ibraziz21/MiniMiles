@@ -23,12 +23,10 @@ import { registerForPushNotifications } from './register';
  * (`unreadNotificationCount` is still absent from bootstrap).
  */
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    const show = !notification.request.content.data?.orderTracking;
+    return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+  },
 });
 
 /**

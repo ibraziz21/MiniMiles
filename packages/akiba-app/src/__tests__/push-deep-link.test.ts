@@ -34,6 +34,16 @@ describe('resolveNotificationRoute', () => {
     expect(notificationRouteShape(`/vouchers/${id}`)).toBe('/vouchers/:id');
   });
 
+  it('opens a valid online order link and drops its identifier from analytics', () => {
+    const id = '0b6a1c2e-5f3d-4c1a-9e8b-7d6c5b4a3f21';
+    const route = resolveNotificationRoute(`/me/online-orders/${id.toUpperCase()}?buyer=other#details`);
+    expect(route).toBe(`/profile/orders/${id}`);
+    expect(notificationRouteShape(route)).toBe('/profile/orders/:id');
+    expect(notificationRouteShape('/profile/orders/invalid%2Eid')).toBe('/profile/orders/:id');
+    expect(resolveNotificationRoute('/me/online-orders/merchant-slug')).toBe(DEFAULT_ROUTE);
+    expect(resolveNotificationRoute(`/me/online-orders/${id}/handover-pin`)).toBe(DEFAULT_ROUTE);
+  });
+
   it('ignores a query string and a fragment', () => {
     expect(resolveNotificationRoute('/me/activity?utm_source=push')).toBe('/vouchers');
     expect(resolveNotificationRoute('/vouchers/abc?x=1#y')).toBe('/vouchers/purchase/abc');

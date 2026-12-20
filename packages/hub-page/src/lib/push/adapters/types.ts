@@ -34,4 +34,5 @@ export type PushJob = {
   deep_link: string;
   metadata: Record<string, unknown>;
   attempts: number;
+  ttlSeconds?: number;
 };

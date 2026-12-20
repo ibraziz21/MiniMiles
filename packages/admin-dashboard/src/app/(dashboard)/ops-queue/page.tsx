@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { canFollowUpCommerce } from "@/lib/commerce/followup";
 import { redirect } from "next/navigation";
 import { requireAdminSession } from "@/lib/auth";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -20,7 +22,9 @@ export default async function UnifiedQueuePage() {
 
   return (
     <div>
-      <PageHeader title="Queue" />
+      <PageHeader title="Queue" actions={canFollowUpCommerce(session) ? (
+        <Link href="/commerce/alerts" className="inline-flex min-h-11 shrink-0 items-center rounded-control border border-border px-3 text-sm font-semibold text-ink hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Order alerts</Link>
+      ) : undefined} />
       <div className="p-4 sm:p-6">
         {failed ? (
           <QueueLoadError />

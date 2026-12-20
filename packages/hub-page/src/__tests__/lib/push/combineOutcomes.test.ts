@@ -13,6 +13,11 @@ describe("combineOutcomes", () => {
     expect(combineOutcomes(NO_TARGETS, NO_TARGETS).outcome).toBe("no_active_subscriptions");
   });
 
+  it("retries if a device lookup failed before it could count registrations", () => {
+    const lookupFailed = result({ targets: 0, accepted: 0, anyRetryable: true, lastError: "device lookup unavailable" });
+    expect(combineOutcomes(NO_TARGETS, lookupFailed)).toEqual({ outcome: "retry", error: "device lookup unavailable" });
+  });
+
   it("accepts when every transport that had targets succeeded", () => {
     expect(combineOutcomes(result(), result()).outcome).toBe("accepted");
   });

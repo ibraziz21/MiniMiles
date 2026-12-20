@@ -3,9 +3,6 @@
 // so a choice made on one applies to both. The push sender checks these
 // before every send (hub-page src/lib/push/dispatch.ts).
 //
-// Orders and marketing are not offered: the app has no orders, and nothing
-// sends marketing pushes. The phone's own permission comes first, because
-// with it off none of the switches can do anything.
 import { useCallback, useEffect, useState } from 'react';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import * as Notifications from 'expo-notifications';
@@ -15,10 +12,18 @@ import { createApiClient } from '@/api';
 import { useAuth } from '@/auth';
 import type { NotificationCategory, NotificationPreferences } from '@/contracts';
 import { ActivityIndicator, Icon, ListGroup, ListRow, colors, fontFamily } from '@/design-system';
+import { TrackedOrders } from '@/features/order-tracking/tracked-orders';
+import { useOrderTracking } from '@/features/order-tracking/tracking-provider';
 
 type Preferences = NotificationPreferences['preferences'];
 
-const CATEGORIES: { key: NotificationCategory; icon: 'award' | 'tag' | 'users'; label: string; description: string }[] = [
+const CATEGORIES: { key: NotificationCategory; icon: 'award' | 'shopping-bag' | 'tag' | 'users'; label: string; description: string }[] = [
+  {
+    key: 'orders',
+    icon: 'shopping-bag',
+    label: 'Order updates',
+    description: 'Payment, delivery, pickup, and live order status on this phone.',
+  },
   {
     key: 'earnings',
     icon: 'award',
@@ -43,6 +48,7 @@ type LoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'
 
 export default function NotificationSettingsScreen() {
   const { accessToken } = useAuth();
+  const tracking = useOrderTracking();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [saving, setSaving] = useState<NotificationCategory | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -89,6 +95,7 @@ export default function NotificationSettingsScreen() {
     try {
       const result = await createApiClient({ accessToken }).updateNotificationPreferences({ [category]: enabled });
       setState({ status: 'ready', preferences: result.preferences });
+      if (category === 'orders') tracking.refresh();
     } catch {
       setState({ status: 'ready', preferences: previous });
       setSaveFailed(true);
@@ -101,14 +108,15 @@ export default function NotificationSettingsScreen() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <ScrollView contentContainerStyle={styles.page} contentInsetAdjustmentBehavior="automatic" style={styles.screen}>
-        <Pressable onPress={() => router.back()} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+        <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
           <Icon color={colors.muted} name="arrow-left" size={16} />
-          <Text style={styles.backText}>Back to settings</Text>
+          <Text style={styles.backText}>Back</Text>
         </Pressable>
         <View style={styles.heading}>
           <Text accessibilityRole="header" style={styles.title}>Notifications</Text>
-          <Text style={styles.subtitle}>Choose what Akiba tells you about. This applies on the app and the web.</Text>
         </View>
+
+        <TrackedOrders />
 
         {phoneAllowed === false ? (
           <View style={styles.notice}>
@@ -120,6 +128,7 @@ export default function NotificationSettingsScreen() {
           </View>
         ) : null}
 
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Notification preferences</Text>
         {state.status === 'loading' ? (
           <View style={styles.centered}>
             <ActivityIndicator color={colors.teal} />
@@ -175,6 +184,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.76 },
   heading: { gap: 4 },
   title: { color: colors.ink, fontFamily: fontFamily.sterlingSemiBold, fontSize: 30 },
+  sectionTitle: { color: colors.ink, fontFamily: fontFamily.sansSemiBold, fontSize: 16 },
   subtitle: { color: colors.muted, fontFamily: fontFamily.sans, fontSize: 14, lineHeight: 20 },
   centered: { alignItems: 'center', gap: 12, minHeight: 200, justifyContent: 'center' },
   retry: { backgroundColor: colors.tealDark, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 11 },

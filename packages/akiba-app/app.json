@@ -44,7 +44,8 @@
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.POST_PROMOTED_NOTIFICATIONS"
       ],
       "intentFilters": [
         {
@@ -93,9 +94,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Akiba to use your location to show nearby merchants."
+          "locationWhenInUsePermission": "Allow Akiba to use your location to show nearby merchants or help you place a delivery pin."
         }
       ],
+      "@maplibre/maplibre-react-native",
       [
         "expo-image-picker",
         {
@@ -113,6 +115,7 @@
           "defaultChannel": "default"
         }
       ],
+      ["expo-widgets", { "enablePushNotifications": true }],
       "expo-sharing",
       "@react-native-firebase/app",
       "@react-native-firebase/analytics"

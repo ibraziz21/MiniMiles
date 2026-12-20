@@ -13,6 +13,8 @@ import {
   hubQuestClaimsFlag,
   akibaFundedVouchersHubFlag,
   nativeGiftsFlag,
+  nativeOnlineOrdersFlag,
+  nativeProductDiscoveryFlag,
 } from "@/lib/featureFlags.server";
 import { isHubQuestsEnabledFor } from "@/lib/akiba/hubQuestRollout";
 import { isDiscoveryContributionsEnabledFor } from "@/lib/akiba/discoveryContributionsRollout";
@@ -28,6 +30,8 @@ export type NativeFeatureFlags = {
   milesEarnedNotifications: boolean;
   /** Gifts tab visibility — see nativeGiftsFlag. Native-only; web has no Gifts surface. */
   gifts: boolean;
+  onlineOrders: boolean;
+  productDiscovery: boolean;
 };
 
 /**
@@ -49,5 +53,7 @@ export function resolveNativeFeatureFlags(actor: RequestActor | null): NativeFea
       ? isMilesEarnedNotificationsEnabledForMember({ hubUserId: actor.userId, email: actor.email })
       : false,
     gifts: nativeGiftsFlag().enabled,
+    productDiscovery: actor !== null && nativeProductDiscoveryFlag().enabled,
+    onlineOrders: actor !== null && nativeOnlineOrdersFlag().enabled,
   };
 }

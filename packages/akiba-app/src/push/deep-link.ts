@@ -1,3 +1,5 @@
+import { commerceOrderIdPattern } from '../contracts/commerce';
+
 /**
  * Maps a notification's `deep_link` onto a native route.
  *
@@ -20,7 +22,7 @@
 export const DEFAULT_ROUTE = '/';
 
 const STATIC_ROUTES: Record<string, string> = {
-  // The Miles ledger and the order history have no native screen; Rewards is
+  // The legacy Miles activity and rewards order links open Rewards, which is
   // the nearest surface that answers "what did my Miles do", and it is where
   // the next-reward progress lives.
   '/me/activity': '/vouchers',
@@ -62,6 +64,10 @@ export function resolveNotificationRoute(deepLink: unknown): string {
 
   const segments = path.slice(1).split('/');
 
+  if (segments.length === 3 && segments[0] === 'me' && segments[1] === 'online-orders' && commerceOrderIdPattern.test(segments[2])) {
+    return `/profile/orders/${segments[2].toLowerCase()}`;
+  }
+
   // /vouchers/<templateId> — the web catalogue item. Natively this is the
   // purchase screen, which is what `getNextRewardSummary` points at when the
   // member can already afford the reward.
@@ -95,6 +101,7 @@ export function notificationRouteShape(route: string): string {
   // The query (`?tab=verified`) is not part of the shape.
   const segments = route.split('?')[0].split('/');
   if (segments.length < 2) return route;
+  if (segments[1] === 'profile' && segments[2] === 'orders' && segments[3]) return '/profile/orders/:id';
   return segments
     .map((segment, index) => (index > 0 && ID_SEGMENT.test(segment) && !KNOWN_SEGMENTS.has(segment) ? ':id' : segment))
     .join('/');
@@ -102,4 +109,4 @@ export function notificationRouteShape(route: string): string {
 
 // Path segments that are part of a route rather than an identifier, so they
 // survive the collapse above.
-const KNOWN_SEGMENTS = new Set(['vouchers', 'purchase', 'loyalty', 'funded', 'merchants', 'pass', 'profile', 'offers', 'gifts']);
+const KNOWN_SEGMENTS = new Set(['vouchers', 'purchase', 'loyalty', 'funded', 'merchants', 'pass', 'profile', 'offers', 'gifts', 'orders']);

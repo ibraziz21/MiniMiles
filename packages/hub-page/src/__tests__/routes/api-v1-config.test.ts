@@ -74,6 +74,39 @@ describe("GET /api/v1/config", () => {
     }
   });
 
+  it("exposes the online orders entry only to a signed-in buyer with the rollout and API configured", async () => {
+    vi.stubEnv("AKIBA_API_URL", "");
+    vi.stubEnv("MOBILE_ONLINE_ORDERS_ENABLED", "true");
+    try {
+      expect((await (await GET(configReq())).json()).data.features.onlineOrders).toBe(false);
+      state.actor = { userId: "buyer", email: null, authMode: "bearer" };
+      expect((await (await GET(configReq())).json()).data.features.onlineOrders).toBe(false);
+      vi.stubEnv("AKIBA_API_URL", "http://127.0.0.1:4109");
+      expect((await (await GET(configReq())).json()).data.features.onlineOrders).toBe(true);
+      vi.stubEnv("MOBILE_ONLINE_ORDERS_ENABLED", "false");
+      expect((await (await GET(configReq())).json()).data.features.onlineOrders).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("requires sign-in, Online Orders and a separate switch for product discovery", async () => {
+    const enabled = async () => (await (await GET(configReq())).json()).data.features.productDiscovery;
+    vi.stubEnv("AKIBA_API_URL", "http://127.0.0.1:4109");
+    vi.stubEnv("MOBILE_ONLINE_ORDERS_ENABLED", "true");
+    vi.stubEnv("MOBILE_PRODUCT_DISCOVERY_ENABLED", "true");
+    try {
+      expect(await enabled()).toBe(false);
+      state.actor = { userId: "buyer", email: null, authMode: "bearer" };
+      expect(await enabled()).toBe(true);
+      vi.stubEnv("MOBILE_PRODUCT_DISCOVERY_ENABLED", "");
+      expect(await enabled()).toBe(false);
+      vi.stubEnv("MOBILE_PRODUCT_DISCOVERY_ENABLED", "true");
+      vi.stubEnv("MOBILE_ONLINE_ORDERS_ENABLED", "false");
+      expect(await enabled()).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("publishes configured store URLs for the Update Akiba Pass action", async () => {
     process.env.MOBILE_STORE_URL_IOS = "https://apps.apple.com/app/id123";
     process.env.MOBILE_STORE_URL_ANDROID = "  ";

@@ -11,6 +11,7 @@ import { useScreenTracking } from '@/analytics';
 import { AuthProvider, useAuth } from '@/auth';
 import { AppConfigProvider } from '@/config';
 import { MemberProvider } from '@/member';
+import '@/features/order-tracking/android-notification';
 
 // Holds the native splash screen (configured in app.json) until DM Sans's
 // weights resolve — the fontFamily tokens (design-system/tokens.ts) assume

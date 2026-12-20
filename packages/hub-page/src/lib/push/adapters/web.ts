@@ -70,7 +70,8 @@ export async function sendWebPush(
           endpoint: sub.endpoint,
           keys: { p256dh: sub.p256dh, auth: sub.auth_secret },
         },
-        payload
+        payload,
+        job.ttlSeconds === undefined ? undefined : { TTL: job.ttlSeconds },
       );
 
       await admin

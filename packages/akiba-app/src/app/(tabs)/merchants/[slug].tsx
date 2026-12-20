@@ -14,6 +14,10 @@ import { useAuth } from '@/auth';
 import { useFeatureFlags } from '@/config';
 import { ContributionCard, ContributionSheet, useContributionSheet } from '@/components/contribution-prompt';
 import { useContributionSaved } from '@/features/recommend/saved-events';
+import { commerceOrderIdPattern } from '@/contracts/commerce';
+import { MerchantShop } from '@/features/orders/merchant-shop';
+import { ShopCartBar } from '@/features/orders/cart-controls';
+import { useProfileResource } from '@/features/profile/use-profile-resource';
 import { FundedOfferCard } from '@/components/funded-offer-card';
 import { MilesAmount } from '@/components/miles-amount';
 import { PlaceShareSheet, publicPlaceLink, type PlaceShareContent } from '@/components/place-share-sheet';
@@ -39,7 +43,8 @@ type ScreenState =
   | { status: 'error'; message: string }
   | { status: 'ready'; detail: MerchantDetail; overlay: MerchantStateDetail | null };
 
-type ProfileTab = 'verified' | 'merchant' | 'vouchers' | 'locations';
+type ProfileTab = 'verified' | 'merchant' | 'vouchers' | 'locations' | 'shop';
+const GRID_GAP = 1;
 
 export default function MerchantDetailScreen() {
   const { slug, tab, visit } = useLocalSearchParams<{ slug: string; tab?: string; visit?: string }>();
@@ -48,6 +53,12 @@ export default function MerchantDetailScreen() {
   const [saved, setSaved] = useState(false);
   const [savePending, setSavePending] = useState(false);
   const [helpfulVisitIds, setHelpfulVisitIds] = useState<Set<string>>(() => new Set());
+  const [openShop, setOpenShop] = useState<string | null>(null);
+  const profileKey = `${slug}:${visit ?? ''}:${tab ?? ''}`;
+  const onShopVisible = useCallback((visible: boolean) => {
+    setOpenShop(visible ? profileKey : null);
+  }, [profileKey]);
+  const scrollView = useRef<ScrollView>(null);
 
   const load = useCallback(async () => {
     try {
@@ -138,21 +149,24 @@ export default function MerchantDetailScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page} style={styles.screen}>
+      <View style={styles.flex}>
+      <ScrollView ref={scrollView} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page} style={styles.screen}>
         {state.status === 'loading' ? (
           <View style={styles.centered}><ActivityIndicator color={colors.teal} /></View>
         ) : state.status === 'error' ? (
           <ErrorState message={state.message} onRetry={load} />
         ) : (
           <MerchantProfile
-            key={visit ?? slug}
+            key={profileKey}
             accessToken={accessToken}
             detail={state.detail}
-            initialTab={tab === 'verified' || visit ? 'verified' : undefined}
+            initialTab={tab === 'verified' || visit ? 'verified' : tab === 'shop' ? 'shop' : undefined}
             sharedVisitId={visit}
             helpfulVisitIds={helpfulVisitIds}
             onToggleSave={toggleSave}
             onToggleHelpful={toggleHelpful}
+            onScrollToTabs={(y) => scrollView.current?.scrollTo({ y, animated: true })}
+            onShopVisible={onShopVisible}
             overlay={state.overlay}
             onRefresh={load}
             refreshVisitPhoto={refreshVisitPhoto}
@@ -161,6 +175,8 @@ export default function MerchantDetailScreen() {
           />
         )}
       </ScrollView>
+      {state.status === 'ready' && openShop === profileKey ? <ShopCartBar /> : null}
+      </View>
     </>
   );
 }
@@ -189,6 +205,8 @@ function MerchantProfile({
   helpfulVisitIds,
   onToggleHelpful,
   onToggleSave,
+  onScrollToTabs,
+  onShopVisible,
   overlay,
   onRefresh,
   refreshVisitPhoto,
@@ -202,6 +220,8 @@ function MerchantProfile({
   helpfulVisitIds: Set<string>;
   onToggleHelpful: (visitId: string) => Promise<void>;
   onToggleSave: () => void;
+  onScrollToTabs: (y: number) => void;
+  onShopVisible: (visible: boolean) => void;
   overlay: MerchantStateDetail | null;
   onRefresh: () => Promise<void>;
   refreshVisitPhoto: (photoId: string, updateProfile?: boolean) => Promise<CustomerPhoto | null>;
@@ -218,7 +238,8 @@ function MerchantProfile({
       : merchant.merchantMedia.length > 0
         ? 'merchant'
         : merchant.locations.length > 0 ? 'locations' : 'verified';
-  const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab ?? defaultTab);
+  const [selectedTab, setSelectedTab] = useState<ProfileTab>(initialTab ?? defaultTab);
+  const tabsOffset = useRef(0);
   const [shareContent, setShareContent] = useState<PlaceShareContent | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
@@ -229,8 +250,28 @@ function MerchantProfile({
   // members' approved visits is unaffected, which matches what the flag means
   // on the hub-page side (isDiscoveryContributionsEnabledFor). It doubles as
   // the kill switch: turning it off stops new uploads without a store release.
-  const { discoveryContributions } = useFeatureFlags();
+  const { discoveryContributions, onlineOrders } = useFeatureFlags();
   const { session } = useAuth();
+  const { productId } = useLocalSearchParams<{ productId?: string }>();
+  const focusId = typeof productId === 'string' && commerceOrderIdPattern.test(productId) ? productId : undefined;
+  const shopMemberId = onlineOrders && accessToken ? session?.user.id : undefined;
+  const fetchShop = useCallback(async () => {
+    if (!shopMemberId || !accessToken) return null;
+    const products = await createApiClient({ accessToken }).getCommerceShop(merchant.id, focusId);
+    return { memberId: shopMemberId, products };
+  }, [accessToken, merchant.id, shopMemberId, focusId]);
+  const shop = useProfileResource(fetchShop);
+  const shopProducts = shop.data && shop.data.memberId === shopMemberId ? shop.data.products : [];
+  const showShop = Boolean(shopMemberId && (selectedTab === 'shop' || shopProducts.length));
+  const activeTab = selectedTab === 'shop' && !showShop ? defaultTab : selectedTab;
+  const shopVisible = activeTab === 'shop';
+  useEffect(() => { onShopVisible(shopVisible); }, [onShopVisible, shopVisible]);
+
+  function selectTab(tab: ProfileTab) {
+    setSelectedTab(tab);
+    if (tab === 'shop' && activeTab !== 'shop' && !shop.loading) void shop.reload();
+  }
+
   const canRecommend = Boolean(accessToken && discoveryContributions && overlay?.openContributionRequest);
   // Arriving from the "How was it?" push already lands on the Verified tab
   // with the card in view, so the sheet would only repeat it.
@@ -305,9 +346,9 @@ function MerchantProfile({
     [accessToken, merchant.slug, reporting],
   );
 
-  const availableTabs: ProfileTab[] = merchant.locations.length > 0
-    ? ['verified', 'merchant', 'vouchers', 'locations']
-    : ['verified', 'merchant', 'vouchers'];
+  const availableTabs: ProfileTab[] = ['verified', 'merchant', 'vouchers'];
+  if (merchant.locations.length > 0) availableTabs.push('locations');
+  if (showShop) availableTabs.unshift('shop');
 
   return (
     <View>
@@ -382,7 +423,13 @@ function MerchantProfile({
           </View>
         ) : null}
 
-        <QuickActions merchant={merchant} />
+        <QuickActions
+          merchant={merchant}
+          onOpenShop={shopProducts.length > 0 ? () => {
+            selectTab('shop');
+            requestAnimationFrame(() => onScrollToTabs(tabsOffset.current));
+          } : undefined}
+        />
       </View>
 
       {canRecommend ? <ContributionCard onPress={() => void addVerifiedVisit()} /> : null}
@@ -393,13 +440,15 @@ function MerchantProfile({
         visible={recommendSheet.open}
       />
 
-      <View style={[styles.tabs, canRecommend && styles.tabsAfterPrompt]}>
+      <View accessibilityRole="tablist" onLayout={(event) => { tabsOffset.current = event.nativeEvent.layout.y; }} style={[styles.tabs, canRecommend && styles.tabsAfterPrompt]}>
         {availableTabs.map((tab) => (
-          <TabButton key={tab} active={activeTab === tab} tab={tab} onPress={() => setActiveTab(tab)} />
+          <TabButton key={tab} active={activeTab === tab} tab={tab} onPress={() => selectTab(tab)} />
         ))}
       </View>
 
-      {activeTab === 'verified' ? (
+      {activeTab === 'shop' ? (
+        <MerchantShop key={focusId} focusId={focusId} merchant={merchant} products={shopProducts} loading={shop.loading} error={shop.error} onRefresh={() => void shop.reload()} />
+      ) : activeTab === 'verified' ? (
         <VerifiedPanel
           sharedVisitId={sharedVisitId}
           onShareVisit={(visit) => setShareContent({
@@ -482,7 +531,7 @@ function Pill({ label, tone = 'neutral' }: { label: string; tone?: 'neutral' | '
   return <View style={[styles.pill, tone === 'teal' && styles.pillTeal]}><Text style={[styles.pillText, tone === 'teal' && styles.pillTextTeal]}>{label}</Text></View>;
 }
 
-function QuickActions({ merchant }: { merchant: MerchantDetail['merchant'] }) {
+function QuickActions({ merchant, onOpenShop }: { merchant: MerchantDetail['merchant']; onOpenShop?: () => void }) {
   const primaryLocation = merchant.locations.find((location) => location.isPrimary) ?? merchant.locations[0];
   const candidateActions = [
     primaryLocation ? { label: 'Directions', icon: 'navigation' as const, primary: true, url: directionsUrl(primaryLocation) } : null,
@@ -496,17 +545,23 @@ function QuickActions({ merchant }: { merchant: MerchantDetail['merchant'] }) {
   // A link the app won't open isn't offered as a button at all.
   const actions = candidateActions.filter((action) => safeExternalUrl(action.url) !== null);
 
-  if (actions.length === 0) return null;
+  if (actions.length === 0 && !onOpenShop) return null;
   return (
     <HorizontalScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actionRow}>
+      {onOpenShop ? (
+        <Pressable accessibilityRole="button" onPress={onOpenShop} style={({ pressed }) => [styles.action, styles.shopAction, pressed && styles.pressed]}>
+          <Icon name="shopping-cart" size={16} color={colors.white} />
+          <Text style={[styles.actionText, styles.actionTextPrimary]}>Shop online</Text>
+        </Pressable>
+      ) : null}
       {actions.map((action) => (
         <Pressable
           accessibilityLabel={action.label}
           key={action.label}
           onPress={() => void openExternalUrl(action.url)}
-          style={({ pressed }) => [styles.action, action.primary && styles.actionPrimary, action.compact && styles.actionCompact, pressed && styles.pressed]}>
-          <Icon name={action.icon} size={16} color={action.primary ? colors.white : colors.ink} />
-          {!action.compact ? <Text style={[styles.actionText, action.primary && styles.actionTextPrimary]}>{action.label}</Text> : null}
+          style={({ pressed }) => [styles.action, !onOpenShop && action.primary && styles.actionPrimary, action.compact && styles.actionCompact, pressed && styles.pressed]}>
+          <Icon name={action.icon} size={16} color={!onOpenShop && action.primary ? colors.white : colors.ink} />
+          {!action.compact ? <Text style={[styles.actionText, !onOpenShop && action.primary && styles.actionTextPrimary]}>{action.label}</Text> : null}
         </Pressable>
       ))}
     </HorizontalScrollView>
@@ -515,6 +570,7 @@ function QuickActions({ merchant }: { merchant: MerchantDetail['merchant'] }) {
 
 function TabButton({ active, onPress, tab }: { active: boolean; onPress: () => void; tab: ProfileTab }) {
   const values = {
+    shop: { label: 'Shop', icon: 'shopping-cart' as const },
     verified: { label: 'Verified', icon: 'camera' as const },
     merchant: { label: 'Business', icon: 'shopping-bag' as const },
     vouchers: { label: 'Offers', icon: 'tag' as const },
@@ -633,9 +689,13 @@ function VerifiedPanel({
 function BusinessGallery({ media, merchantName }: { media: MerchantMedia[]; merchantName: string }) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const selected = selectedIndex == null ? null : media[selectedIndex];
+  // Tiles are sized in points from the measured grid: percentage flexBasis +
+  // aspectRatio in a wrapping row collapsed to zero size, leaving the tab blank.
+  const [gridWidth, setGridWidth] = useState(0);
+  const tileSize = gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP * 2) / 3) : 0;
   return (
     <View style={styles.businessPanel}>
-      {media.length === 0 ? <EmptyPanel icon="shopping-bag" title="No business photos yet" body={`${merchantName} has not added photos to this gallery yet.`} /> : <View style={styles.photoGrid}>{media.map((photo, index) => <Pressable key={photo.id} onPress={() => setSelectedIndex(index)} style={styles.gridPhotoButton}><Image source={{ uri: photo.thumbnailUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={140} /></Pressable>)}</View>}
+      {media.length === 0 ? <EmptyPanel icon="shopping-bag" title="No business photos yet" body={`${merchantName} has not added photos to this gallery yet.`} /> : <View onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)} style={styles.photoGrid}>{tileSize > 0 ? media.map((photo, index) => <Pressable accessibilityLabel={photo.title ?? photo.altText} accessibilityRole="imagebutton" key={photo.id} onPress={() => setSelectedIndex(index)} style={[styles.gridPhotoButton, { height: tileSize, width: tileSize }]}><Image source={{ uri: photo.thumbnailUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={140} /></Pressable>) : null}</View>}
       <Modal animationType="fade" onRequestClose={() => setSelectedIndex(null)} visible={Boolean(selected)}>
         <View style={styles.galleryModal}><View style={styles.galleryHeader}><View><Text style={styles.galleryMerchant}>{merchantName}</Text><Text style={styles.gallerySource}>From the business</Text></View><Pressable onPress={() => setSelectedIndex(null)} style={styles.galleryClose}><Icon name="x" size={24} color={colors.white} /></Pressable></View>{selected ? <Image source={{ uri: selected.imageUrl }} style={styles.galleryImage} contentFit="contain" /> : null}{selected && selectedIndex != null ? <Text style={styles.galleryCaption}>{selected.title ?? selected.altText}  {selectedIndex + 1} of {media.length}</Text> : null}</View>
       </Modal>
@@ -935,6 +995,7 @@ function formatAddress(location: MerchantLocation) { return [location.addressLin
 function todayHours(location: MerchantLocation): { label: string; open: boolean | null } { const day = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: location.timezone }).format(new Date()).toLowerCase() as keyof MerchantLocation['openingHours']; const ranges = location.openingHours[day]; if (!Array.isArray(ranges) || ranges.length === 0) return { label: location.openingHours.notes ?? 'Hours unavailable', open: null }; const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: location.timezone }).format(new Date()); const open = ranges.some((range) => time >= range.opens && time <= range.closes); return { label: `Today · ${ranges.map((range) => `${range.opens}–${range.closes}`).join(', ')}`, open }; }
 
 const styles = StyleSheet.create({
+  shopAction: { backgroundColor: colors.tealDark, borderColor: colors.tealDark, minHeight: 44 },
   screen: { backgroundColor: colors.paper }, page: { paddingBottom: 28 }, centered: { alignItems: 'center', justifyContent: 'center', minHeight: 420 }, flex: { flex: 1 },
   backButton: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 6, minHeight: 44, marginHorizontal: 16, marginTop: 4 }, backText: { color: colors.muted, fontFamily: fontFamily.sans, fontSize: 14 }, pressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },
   bannerWrap: { height: 136, position: 'relative' }, banner: { height: 112, width: '100%' }, bannerLogo: { bottom: 0, left: 16, position: 'absolute' },
@@ -950,7 +1011,7 @@ const styles = StyleSheet.create({
   tabsAfterPrompt: { marginTop: 12 },
   tabs: { backgroundColor: 'rgba(252,252,252,0.96)', borderBottomColor: colors.line, borderBottomWidth: 1, borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row' }, tab: { alignItems: 'center', flex: 1, gap: 4, justifyContent: 'center', minHeight: 58, position: 'relative' }, tabPressed: { backgroundColor: colors.card }, tabText: { color: colors.muted, fontFamily: fontFamily.sansSemiBold, fontSize: 11 }, tabTextActive: { color: colors.ink }, tabIndicator: { backgroundColor: 'transparent', bottom: -1, height: 2, left: 8, position: 'absolute', right: 8 }, tabIndicatorActive: { backgroundColor: colors.teal },
   panel: { gap: 12, padding: 16 }, privateVisit: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 72, padding: 16 }, roundIconTint: { alignItems: 'center', backgroundColor: colors.tint, borderRadius: 999, height: 40, justifyContent: 'center', width: 40 }, cardTitle: { color: colors.ink, fontFamily: fontFamily.sansSemiBold, fontSize: 14 }, cardBody: { color: colors.muted, fontFamily: fontFamily.sans, fontSize: 13, lineHeight: 19, marginTop: 3 }, privateBadge: { alignSelf: 'flex-start', backgroundColor: colors.card, borderRadius: 999, color: colors.muted, fontFamily: fontFamily.sansSemiBold, fontSize: 10, marginTop: 4, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 2 },
-  businessPanel: { paddingBottom: 16 }, panelIntro: { alignItems: 'flex-start', flexDirection: 'row', gap: 16, justifyContent: 'space-between', padding: 16 }, panelIntroText: { color: colors.muted, flex: 1, fontFamily: fontFamily.sans, fontSize: 13, lineHeight: 19 }, panelCount: { color: colors.ink, fontFamily: fontFamily.sansSemiBold, fontSize: 12 }, photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 1 }, gridPhotoButton: { aspectRatio: 1, backgroundColor: colors.card, flexBasis: '33%', flexGrow: 1, maxWidth: '33.2%', position: 'relative' }, galleryModal: { backgroundColor: '#000', flex: 1 }, galleryHeader: { alignItems: 'center', borderBottomColor: 'rgba(255,255,255,0.10)', borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', padding: 16, paddingTop: 54 }, galleryMerchant: { color: colors.white, fontFamily: fontFamily.sansSemiBold, fontSize: 16 }, gallerySource: { color: 'rgba(255,255,255,0.65)', fontFamily: fontFamily.sans, fontSize: 12 }, galleryClose: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 }, galleryImage: { flex: 1, width: '100%' }, galleryCaption: { color: colors.white, fontFamily: fontFamily.sans, fontSize: 14, padding: 18, textAlign: 'center' },
+  businessPanel: { paddingBottom: 16 }, panelIntro: { alignItems: 'flex-start', flexDirection: 'row', gap: 16, justifyContent: 'space-between', padding: 16 }, panelIntroText: { color: colors.muted, flex: 1, fontFamily: fontFamily.sans, fontSize: 13, lineHeight: 19 }, panelCount: { color: colors.ink, fontFamily: fontFamily.sansSemiBold, fontSize: 12 }, photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, width: '100%' }, gridPhotoButton: { backgroundColor: colors.card, overflow: 'hidden', position: 'relative' }, galleryModal: { backgroundColor: '#000', flex: 1 }, galleryHeader: { alignItems: 'center', borderBottomColor: 'rgba(255,255,255,0.10)', borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', padding: 16, paddingTop: 54 }, galleryMerchant: { color: colors.white, fontFamily: fontFamily.sansSemiBold, fontSize: 16 }, gallerySource: { color: 'rgba(255,255,255,0.65)', fontFamily: fontFamily.sans, fontSize: 12 }, galleryClose: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 }, galleryImage: { flex: 1, width: '100%' }, galleryCaption: { color: colors.white, fontFamily: fontFamily.sans, fontSize: 14, padding: 18, textAlign: 'center' },
   panelHeading: { alignItems: 'flex-start', flexDirection: 'row', gap: 12 }, panelTitle: { color: colors.ink, fontFamily: fontFamily.sterlingSemiBold, fontSize: 19 }, panelDescription: { color: colors.muted, fontFamily: fontFamily.sans, fontSize: 14, lineHeight: 19, marginTop: 3 }, emptyPanel: { alignItems: 'center', borderColor: colors.line, borderCurve: 'continuous', borderRadius: 16, borderWidth: 1, padding: 28 }, emptyIcon: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: 999, borderWidth: 1, height: 48, justifyContent: 'center', width: 48 }, emptyTitle: { color: colors.ink, fontFamily: fontFamily.sterlingSemiBold, fontSize: 19, marginTop: 10, textAlign: 'center' }, emptyBody: { color: colors.muted, fontFamily: fontFamily.sans, fontSize: 14, lineHeight: 20, marginTop: 3, textAlign: 'center' },
   offerToolbar: { alignItems: 'center', flexDirection: 'row', minHeight: 44 }, offerCount: { color: colors.muted, fontFamily: fontFamily.sansSemiBold, fontSize: 12, marginLeft: 'auto', marginRight: 10 }, offerFilterButton: { alignItems: 'center', backgroundColor: colors.white, borderColor: colors.line, borderRadius: 999, borderWidth: 1, height: 44, justifyContent: 'center', position: 'relative', width: 44 }, offerFilterButtonActive: { backgroundColor: colors.ink, borderColor: colors.ink }, offerFilterDot: { backgroundColor: colors.teal, borderRadius: 999, height: 6, position: 'absolute', right: 7, top: 7, width: 6 },
   filterModal: { backgroundColor: 'rgba(8,12,15,0.40)', flex: 1, justifyContent: 'flex-end' }, filterSheet: { backgroundColor: colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 28, paddingHorizontal: 16, paddingTop: 12 }, filterSheetHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 44 }, filterSheetTitle: { color: colors.ink, fontFamily: fontFamily.sterlingSemiBold, fontSize: 20 }, filterSheetClose: { alignItems: 'center', height: 40, justifyContent: 'center', width: 40 }, filterOption: { alignItems: 'center', borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', minHeight: 52 }, filterOptionLabel: { color: colors.ink, flex: 1, fontFamily: fontFamily.sansMedium, fontSize: 15 }, filterOptionCount: { color: colors.muted, fontFamily: fontFamily.sans, fontSize: 13, marginRight: 12 },
