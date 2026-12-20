@@ -1884,6 +1884,9 @@ describe('pilot admission and operational reconciliation simulation', () => {
     };
     const place = (key: string = randomUUID()) => command('buyer',buyer,'create_request',request,null,key);
     const preview = () => pool.query("SELECT commerce_checkout_preview($1,$2,'pickup',$3)",[buyer,merchant,JSON.stringify(request.items)]);
+    const pilotVisibility = (id: string) => pool.query('SELECT commerce_is_pilot_merchant($1) AS visible',[id]);
+    expect((await pilotVisibility(merchant)).rows).toEqual([{visible:true}]);
+    expect((await pilotVisibility(buyer)).rows).toEqual([{visible:false}]);
     const order = (await place(requestKey)).order;
     const active = (await accept(order)).order;
     const ops = await staff('ops_admin');
@@ -1902,6 +1905,7 @@ describe('pilot admission and operational reconciliation simulation', () => {
 
     await managePilot('merchant',merchant,false);
     try {
+      expect((await pilotVisibility(merchant)).rows).toEqual([{visible:false}]);
       await expect(preview()).rejects.toThrow(/ORDERING_UNAVAILABLE/);
       await expect(place()).rejects.toThrow(/ORDERING_UNAVAILABLE/);
       await expect(sendMerchantQuote(code,quoteProduct,100000,quoteKey,due)).rejects.toThrow(/ORDERING_UNAVAILABLE/);
@@ -1922,6 +1926,7 @@ describe('pilot admission and operational reconciliation simulation', () => {
     let ongoing = (await accept((await place()).order)).order;
     await managePilot('admission',null,false,pilotAdmin,'Synthetic traffic pause');
     try {
+      expect((await pilotVisibility(merchant)).rows).toEqual([{visible:true}]);
       await expect(place()).rejects.toThrow(/ORDERING_UNAVAILABLE/);
       await expect(preview()).rejects.toThrow(/ORDERING_UNAVAILABLE/);
       expect((await sendMerchantQuote(code,quoteProduct,100000,quoteKey,due)).rows[0].result).toMatchObject({idempotent:true,order:{id:quote.id}});

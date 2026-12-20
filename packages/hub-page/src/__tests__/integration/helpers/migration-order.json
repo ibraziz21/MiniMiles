@@ -1084,6 +1084,10 @@
     "file": "214_commerce_import_whole_stock_decimals.sql"
   },
   {
+    "repo": "platform",
+    "file": "215_commerce_merchant_pilot_visibility.sql"
+  },
+  {
     "repo": "minimiles",
     "file": "131_hub_notification_rpc_namespace.sql"
   }
