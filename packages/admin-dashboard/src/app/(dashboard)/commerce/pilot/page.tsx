@@ -28,9 +28,9 @@ const signals: Record<string, string> = {
 };
 const messages: Record<string, string> = {
   saved: "Pilot settings saved.",
-  invalid: "Enter a valid account ID and a reason for the change.",
-  empty: "Allowlist at least one buyer and one merchant before opening admission.",
-  unknown: "The buyer account or active merchant could not be found.",
+  invalid: "Enter a valid merchant ID and a reason for the change.",
+  empty: "Allowlist a merchant before opening admission.",
+  unknown: "The active merchant could not be found.",
   failed: "The pilot settings could not be saved. Try again.",
   clear: "This discrepancy has cleared. The queue has been refreshed.",
   "incident-failed": "The follow-up could not be opened. Try again.",
@@ -136,13 +136,13 @@ export default async function CommercePilotPage({ searchParams }: { searchParams
       <section id="admission" aria-labelledby="admission-heading" className={`${panel} scroll-mt-32`}>
         <div className={`${inner} border-b border-border`}>
           <h2 id="admission-heading" className={heading}>Pilot admission</h2>
-          <p className="mt-1 max-w-prose text-sm text-ink-muted">New orders require an allowlisted buyer and merchant. Existing orders remain available while admission is paused.</p>
+          <p className="mt-1 max-w-prose text-sm text-ink-muted">Signed-in buyers can order from allowlisted merchants. Existing orders remain available while admission is paused.</p>
         </div>
         {status && !["clear","incident-failed"].includes(status) && <p role="status" className={`${inner} border-b border-border text-sm text-ink`}>{messages[status]}</p>}
         {!state ? <p role="alert" className={`${inner} text-sm text-ink`}>Pilot admission settings are unavailable.</p> : <>
           <div className={`${inner} flex flex-wrap items-center gap-x-4 gap-y-2 bg-surface-subtle`}>
             <strong className="text-sm text-ink">{state.enabled ? "Admission open" : "Admission paused"}</strong>
-            <span className="text-sm text-ink-muted">{state.buyers} {state.buyers === 1 ? "buyer" : "buyers"} · {state.merchants} {state.merchants === 1 ? "merchant" : "merchants"} allowlisted</span>
+            <span className="text-sm text-ink-muted">{state.merchants} {state.merchants === 1 ? "merchant" : "merchants"} allowlisted</span>
           </div>
           {admin && <div className="grid divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
             <form action={changePilot} className={`${inner} grid content-start gap-3`}>
@@ -153,16 +153,12 @@ export default async function CommercePilotPage({ searchParams }: { searchParams
               <Button variant={state.enabled ? "outline" : "default"} className="min-h-11 justify-self-start">{state.enabled ? "Pause admission" : "Open admission"}</Button>
             </form>
             <form action={changePilot} className={`${inner} grid content-start gap-3`}>
-              <h3 className="font-semibold text-ink">Change an account’s access</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className={fieldClass}>Account type
-                  <select className={selectClass} name="scope"><option value="buyer">Buyer</option><option value="merchant">Merchant</option></select>
-                </label>
-                <label className={fieldClass}>Access
-                  <select className={selectClass} name="state"><option value="enable">Add to allowlist</option><option value="disable">Remove from allowlist</option></select>
-                </label>
-              </div>
-              <label className={fieldClass}>Account ID<Input name="subject" required maxLength={36} className="h-11" autoComplete="off" /></label>
+              <h3 className="font-semibold text-ink">Change a merchant’s access</h3>
+              <input type="hidden" name="scope" value="merchant" />
+              <label className={fieldClass}>Access
+                <select className={selectClass} name="state"><option value="enable">Add to allowlist</option><option value="disable">Remove from allowlist</option></select>
+              </label>
+              <label className={fieldClass}>Merchant ID<Input name="subject" required maxLength={36} className="h-11" autoComplete="off" /></label>
               <label className={fieldClass}>Reason for access change<Input name="reason" required maxLength={500} className="h-11" /></label>
               <Button variant="outline" className="min-h-11 justify-self-start">Save access</Button>
             </form>
@@ -171,8 +167,8 @@ export default async function CommercePilotPage({ searchParams }: { searchParams
             <summary className="w-fit cursor-pointer rounded text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Allowlist</summary>
             {state.members.length ? <ul className="mt-3 grid gap-2 text-sm text-ink">{state.members.map(member =>
               <li key={`${member.subject_type}:${member.subject_id}`} className="break-all"><span className="capitalize">{member.subject_type}</span>{member.name && ` · ${member.name}`} · <span className="font-mono text-xs">{member.subject_id}</span></li>)}</ul> :
-              <p className="mt-3 text-sm text-ink-muted">No accounts have been allowlisted.</p>}
-            {state.buyers + state.merchants > state.members.length && <p className="mt-3 text-sm text-ink-muted">Showing the first 100 accounts.</p>}
+              <p className="mt-3 text-sm text-ink-muted">No merchants have been allowlisted.</p>}
+            {state.merchants > state.members.length && <p className="mt-3 text-sm text-ink-muted">Showing the first 100 merchants.</p>}
           </details>
           <details className={`${inner} border-t border-border`}>
             <summary className="w-fit cursor-pointer rounded text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Recent changes</summary>

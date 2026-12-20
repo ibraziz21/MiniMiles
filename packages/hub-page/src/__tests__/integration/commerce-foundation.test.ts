@@ -85,7 +85,7 @@ beforeAll(async()=>{
  await pool.query("INSERT INTO admin_users(id,email,password_hash,name,role) VALUES($1,$2,'fixture','Pilot manager','super_admin')",[pilotAdmin,`pilot-${pilotAdmin}@example.test`]);
  await expect(create()).rejects.toThrow(/ORDERING_UNAVAILABLE/);
  await expect(managePilot('admission',null,true)).rejects.toThrow(/PILOT_COHORT_EMPTY/);
- await managePilot('buyer',buyer,true);
+ await expect(managePilot('buyer',buyer,true)).rejects.toThrow(/INVALID_PILOT_CHANGE/);
  await managePilot('merchant',merchant,true);
  await managePilot('admission',null,true);
 },60000);
@@ -1706,7 +1706,6 @@ describe('paired refund and appeal flow', () => {
     const { rows: [{ canonical_id: canonical }] } = await pool.query(`INSERT INTO hub_user_canonicals(hub_user_id,canonical_id)
       SELECT $1,canonical_id FROM identity_links WHERE identity_type='email' AND identity_value=$2
       ON CONFLICT (hub_user_id) DO UPDATE SET hub_user_id=excluded.hub_user_id RETURNING canonical_id`, [buyerId,email]);
-    await managePilot('buyer',buyerId,true);
     await pool.query("INSERT INTO commerce_products(id,merchant_id,name,price_minor,publication,on_hand) VALUES($1,$2,'Refund fixture',160000,'published',1)", [productId,merchant]);
     await pool.query("INSERT INTO spend_voucher_templates(id,partner_id,title,voucher_type,discount_kes,lifecycle_state,active,online_eligible,global_cap) VALUES($1,$2,'Refund fixture voucher','fixed_off',150,'published',true,true,5)", [templateId,merchant]);
     await pool.query("INSERT INTO issued_vouchers(id,hub_user_id,merchant_id,voucher_template_id,code,status) VALUES($1,$2,$3,$4,$1::uuid::text,'issued')", [voucherId,buyerId,merchant,templateId]);
@@ -1809,7 +1808,6 @@ describe('merchant-created quotes and the buyer active order', () => {
     const email = `quote-${buyerId}@example.test`;
     await pool.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [buyerId,email]);
     await pool.query("INSERT INTO hub_user_canonicals(hub_user_id,canonical_id) SELECT $1,canonical_id FROM identity_links WHERE identity_type='email' AND identity_value=$2 ON CONFLICT DO NOTHING", [buyerId,email]);
-    await managePilot('buyer',buyerId,true);
     const previous = await buyerQuoteCode(buyerId);
     const code = await buyerQuoteCode(buyerId);
     expect(code).toMatch(/^[A-F0-9]{16}$/);
@@ -1892,20 +1890,16 @@ describe('pilot admission and operational reconciliation simulation', () => {
     const ops = await staff('ops_admin');
     await expect(managePilot('admission',null,false,ops)).rejects.toThrow(/ACTION_NOT_ALLOWED/);
 
-    await managePilot('buyer',buyer,false);
-    try {
-      await expect(preview()).rejects.toThrow(/ORDERING_UNAVAILABLE/);
-      await expect(place()).rejects.toThrow(/ORDERING_UNAVAILABLE/);
-      await expect(sendMerchantQuote(code,quoteProduct,100000,quoteKey,due)).rejects.toThrow(/ORDERING_UNAVAILABLE/);
-      const receipt = await place(requestKey);
-      expect(receipt).toMatchObject({idempotent:true,order:{id:order.id}});
-    } finally {
-      await managePilot('buyer',buyer,true);
-    }
+    expect((await pool.query("SELECT count(*)::int AS count FROM commerce_pilot_members WHERE subject_type='buyer'")).rows)
+      .toEqual([{count:0}]);
+    await expect(preview()).resolves.toBeDefined();
 
     await managePilot('merchant',merchant,false);
     try {
       expect((await pilotVisibility(merchant)).rows).toEqual([{visible:false}]);
+      expect((await pool.query("SELECT commerce_catalog_read($1,'shops') AS catalogue",[merchant])).rows[0].catalogue.products).toEqual([]);
+      const receipt = await place(requestKey);
+      expect(receipt).toMatchObject({idempotent:true,order:{id:order.id}});
       await expect(preview()).rejects.toThrow(/ORDERING_UNAVAILABLE/);
       await expect(place()).rejects.toThrow(/ORDERING_UNAVAILABLE/);
       await expect(sendMerchantQuote(code,quoteProduct,100000,quoteKey,due)).rejects.toThrow(/ORDERING_UNAVAILABLE/);
@@ -2165,7 +2159,8 @@ describe('catalogue imports and Explore discovery', () => {
     expect((await browse('delivery')).products[0]).toMatchObject({id:products[0].id,merchantId:merchant,priceMinor:85075});
     expect((await browse('pickup',null,buyer,'commerce')).products[0].id).toBe(products[1].id);
     expect((await browse('all',null,buyer,'%')).total).toBe(0);
-    expect((await browse('all',null,actor)).total).toBe(0);
+    expect((await browse('all',null,actor)).total).toBe(2);
+    expect((await browse('all',null,randomUUID())).total).toBe(0);
     await pool.query('UPDATE commerce_products SET reserved=on_hand WHERE id=$1',[products[0].id]);
     expect((await browse('delivery')).total).toBe(0);
     await pool.query('UPDATE commerce_products SET reserved=0 WHERE id=$1',[products[0].id]);

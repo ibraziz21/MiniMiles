@@ -4,10 +4,9 @@ export type PilotSubject = "admission" | "buyer" | "merchant";
 export const reconciliationAreas = ["payment", "refund", "miles", "voucher", "stock"] as const;
 export type ReconciliationArea = (typeof reconciliationAreas)[number];
 
-type Member = { subject_type: "buyer" | "merchant"; subject_id: string; name: string | null };
+type Member = { subject_type: "merchant"; subject_id: string; name: string | null };
 type Pilot = {
   enabled: boolean;
-  buyers: number;
   merchants: number;
   members: Member[];
   changes: {

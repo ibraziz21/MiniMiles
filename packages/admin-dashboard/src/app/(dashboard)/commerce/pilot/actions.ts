@@ -15,7 +15,7 @@ export async function changePilot(form: FormData) {
   const id = String(form.get("subject") ?? "").trim();
   const state = form.get("state");
   const reason = String(form.get("reason") ?? "").trim();
-  if ((scope !== "admission" && scope !== "buyer" && scope !== "merchant") ||
+  if ((scope !== "admission" && scope !== "merchant") ||
       (scope === "admission" ? id !== "" : !isCommerceId(id)) ||
       (state !== "enable" && state !== "disable") || !reason || reason.length > 500) {
     redirect(`${path}?status=invalid#admission`);
